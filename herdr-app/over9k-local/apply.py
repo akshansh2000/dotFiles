@@ -21,6 +21,14 @@
 #                CLAUDE.md and nowhere else (Codex/Pi/Kimi aren't used here, and
 #                handoff.sh would otherwise create ~/.codex again), and never
 #                replace a symlink with a copy (upstream rewrites with mv).
+#   accounts     the status line and Usage cover every Claude config dir: limits
+#                saved per account, and a Usage row for each other account.
+#   stale        a Usage limit last read before it reset shows "–" and when it
+#                was read, not 0% (sessions elsewhere, e.g. on the Mac mini,
+#                save no reading here).
+#   sidebar      everything (spaces, computers, sub-agents) starts expanded at
+#                every start, "Parked" starts folded, and only a double-click
+#                folds or opens a row (renaming is in the pane menu).
 #   update       Help & options' Update runs update.sh instead of install.sh
 #                (install.sh would merge keys into "global"; ours are per layout).
 #   keys         Over9k's keys live under "layout:over9k", so the main layout
@@ -169,21 +177,106 @@ mkdir -p "$u"'''),
     }
     this.mine = { claude, api, plan, account, codex, agy, others };'''),
     ("accounts: Usage row per account", "over9k-usage/main.js",
-     '''        seven && limit("7d", seven.used_percentage, seven.resets_at),
-      ].filter(Boolean) });
+     '''      ].filter(Boolean) });
     }
+    if (codex) {
 ''',
-     '''        seven && limit("7d", seven.used_percentage, seven.resets_at),
-      ].filter(Boolean) });
+     '''      ].filter(Boolean) });
       // over9k-local: a row for each other account, after this one (Options' Claude switch covers them too).
       for (const o of this.mine.others ?? []) {
         if (!sub(o.claude)) continue;
         const f = o.claude.five_hour, w = o.claude.seven_day;
         out.push({ key: `claude-${o.name}`, service: "claude", name: `Claude · ${o.name[0].toUpperCase()}${o.name.slice(1)}`, plan: planName(o.plan), limits: [
-          f && limit("5h", f.used_percentage, f.resets_at), w && limit("7d", w.used_percentage, w.resets_at)].filter(Boolean) });
+          f && limit("5h", f.used_percentage, f.resets_at, o.claude.at), w && limit("7d", w.used_percentage, w.resets_at, o.claude.at)].filter(Boolean) });
       }
     }
+    if (codex) {
 '''),
+
+    # A limit read before its last reset: "–" and when it was read, not a confident 0%.
+    ("stale: helpers", "over9k-usage/main.js",
+     'const dayName = (day) => { const [, m, d] = day.split("-"); return `${MONTHS[m - 1]} ${Number(d)}`; };\n',
+     r'''const dayName = (day) => { const [, m, d] = day.split("-"); return `${MONTHS[m - 1]} ${Number(d)}`; };
+// over9k-local: a limit last read before it reset shows "–", not 0%: what's been used
+// since is unknown until a session on this computer replies again (and saves a reading).
+const pct = (l) => (l.stale ? "–" : `${Math.round(l.used)}%`);
+const readAt = (s) => { const d = new Date(s * 1000), p = (n) => String(n).padStart(2, "0"); return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const staleTip = (l) => `Reset since the last reading${l.read ? ` (${readAt(l.read)})` : ""}; the next reply in a session here updates it`;
+'''),
+    ("stale: limit marks it", "over9k-usage/main.js",
+     '    const limit = (label, used, resetsAt) => resetsAt && resetsAt <= now ? { label, used: 0, left: null } :',
+     '    // over9k-local: `read` (when the reading was saved) and `stale` once it has reset since.\n'
+     '    const limit = (label, used, resetsAt, read) => resetsAt && resetsAt <= now ? { label, used: 0, left: null, stale: true, read } :'),
+    ("stale: main row's reading time", "over9k-usage/main.js",
+     '      const five = seen.map((x) => x.five_hour).reduce(further, null), seven = seen.map((x) => x.seven_day).reduce(further, null);\n'
+     '      if (five || seven) out.push({ key: "claude", name: "Claude", plan: planName(plan), limits: [\n'
+     '        five && limit("5h", five.used_percentage, five.resets_at),\n'
+     '        seven && limit("7d", seven.used_percentage, seven.resets_at),\n',
+     '      const five = seen.map((x) => x.five_hour).reduce(further, null), seven = seen.map((x) => x.seven_day).reduce(further, null);\n'
+     '      const read = Math.max(0, ...seen.map((x) => x.at ?? 0)) || null; // over9k-local: the newest reading\n'
+     '      if (five || seven) out.push({ key: "claude", name: "Claude", plan: planName(plan), limits: [\n'
+     '        five && limit("5h", five.used_percentage, five.resets_at, read),\n'
+     '        seven && limit("7d", seven.used_percentage, seven.resets_at, read),\n'),
+    ("stale: strip tooltip", "over9k-usage/main.js",
+     r'''(s.limits ?? []).map((l) => `${l.label}: ${Math.round(l.used)}%${l.left != null ? `, resets in ${left(l.left)}` : ""}`).join("\n");''',
+     r'''(s.limits ?? []).map((l) => `${l.label}: ${pct(l)}${l.stale ? `, ${staleTip(l)}` : ""}${l.left != null ? `, resets in ${left(l.left)}` : ""}`).join("\n");'''),
+    ("stale: strip number", "over9k-usage/main.js",
+     '(el) => el.child(div().text_color(this.color(t, top.used)).child(`${Math.round(top.used)}%`))',
+     '(el) => el.child(div().text_color(top.stale ? t.dim : this.color(t, top.used)).child(pct(top)))'),
+    ("stale: row number", "over9k-usage/main.js",
+     '.child(div().w(32).flex_none().flex().justify_end().text_color(this.color(t, top.used)).child(`${Math.round(top.used)}%`)))',
+     '.child(div().id(`pct-${s.key}`).w(32).flex_none().flex().justify_end().text_color(top.stale ? t.dim : this.color(t, top.used))\n'
+     '                .when(Boolean(top.stale), (d) => d.tooltip(staleTip(top))).child(pct(top))))'),
+    ("stale: limit list number", "over9k-usage/main.js",
+     '.child(div().w(30).flex_none().flex().justify_end().text_color(this.color(t, l.used)).child(`${Math.round(l.used)}%`))',
+     '.child(div().w(30).flex_none().flex().justify_end().text_color(l.stale ? t.dim : this.color(t, l.used)).child(pct(l)))'),
+
+    # The sidebar: everything expanded at every start, and a fold only on a double-click.
+    ("sidebar: expanded at start", "over9k/main.js",
+     '    this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));\n',
+     '    // over9k-local: every start opens with everything expanded (folds last until then).\n'
+     '    for (const k of ["machines.folded", "agents.folded", "agents.subsOpen", "projects.closedOpen", "projects.closedOpenOn"]) localStorage.removeItem(k);\n'
+     '    this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));\n'),
+    ("sidebar: sub-agents shown", "over9k/main.js",
+     '    try { this.subsOpen = new Set(JSON.parse(localStorage.getItem("agents.subsOpen") ?? "[]")); } catch { this.subsOpen = new Set(); }\n',
+     '''    // over9k-local: sub-agents show unless folded (upstream: hidden until opened). Still
+    // "subsOpen", so the code using it is untouched: has() = shown, add() shows, delete() folds.
+    const subsFolded = new Set();
+    this.subsOpen = { has: (k) => !subsFolded.has(k), add: (k) => subsFolded.delete(k), delete: (k) => subsFolded.add(k), *[Symbol.iterator]() {} };
+'''),
+    ("sidebar: count chip double-click", "over9k/main.js",
+     '        cx.stop_propagation();\n        this.subsOpen.has(a.address) ? this.subsOpen.delete(a.address) : this.subsOpen.add(a.address);\n',
+     '        cx.stop_propagation();\n        if (_e.click_count !== 2) return; // over9k-local: folds on a double-click only\n'
+     '        this.subsOpen.has(a.address) ? this.subsOpen.delete(a.address) : this.subsOpen.add(a.address);\n'),
+    ("sidebar: agent row double-click", "over9k/main.js",
+     '          if (e.click_count === 2) return this.renamePane(p, a, tab);\n          this.sel.clear();\n          this.anchor = `p:${p.pane}`;\n'
+     '          // An agent with things under it: a click shows or hides them too (as its chip does).\n          if (a && this.subCount(a) > 0) {\n',
+     '          this.sel.clear();\n          this.anchor = `p:${p.pane}`;\n'
+     '          // over9k-local: a double-click shows or hides what\'s under it (rename: the pane menu).\n'
+     '          if (a && this.subCount(a) > 0 && e.click_count === 2) {\n'),
+    ("sidebar: folder row double-click", "over9k/main.js",
+     '          this.anchor = key;\n          folded ? this.agentsFolded.delete(key) : this.agentsFolded.add(key);\n',
+     '          this.anchor = key;\n          if (e.click_count === 2) folded ? this.agentsFolded.delete(key) : this.agentsFolded.add(key); // over9k-local\n'),
+    ("sidebar: worktree row double-click", "over9k/main.js",
+     '            this.anchor = key;\n            this.agentsFolded.has(key) ? this.agentsFolded.delete(key) : this.agentsFolded.add(key);\n',
+     '            this.anchor = key;\n            if (e.click_count === 2) this.agentsFolded.has(key) ? this.agentsFolded.delete(key) : this.agentsFolded.add(key); // over9k-local\n'),
+    ("sidebar: computer heading double-click", "over9k/main.js",
+     '        .on_click((_e, cx) => {\n          folded ? this.folded.delete(m) : this.folded.add(m);\n',
+     '        .on_click((_e, cx) => {\n          if (_e.click_count !== 2) return; // over9k-local: folds on a double-click only\n'
+     '          folded ? this.folded.delete(m) : this.folded.add(m);\n'),
+    ("sidebar: Parked double-click", "over9k/main.js",
+     '      .on_click((_e, cx) => {\n        if (m) {\n          this.closedOpenOn[m] = !open;\n',
+     '      .on_click((_e, cx) => {\n        if (_e.click_count !== 2) return; // over9k-local: opens/folds on a double-click only\n'
+     '        if (m) {\n          this.closedOpenOn[m] = !open;\n'),
+    ("sidebar: space row passes the click", "over9k/main.js",
+     '        else if (from === i) { this.sel.clear(); this.anchor = `s:${w.id}`; this.clickSpace(w); }\n',
+     '        else if (from === i) { this.sel.clear(); this.anchor = `s:${w.id}`; this.clickSpace(w, _e); }\n'),
+    ("sidebar: space row double-click", "over9k/main.js",
+     '  clickSpace(w) {\n    const folded = this.agentsFolded.has(w.id);\n    if (!w.active) {\n      run("space.select", { id: w.id });\n'
+     '      if (!folded) return;\n      this.agentsFolded.delete(w.id);\n    } else if (!this.hasTerms(w.id)) return;\n',
+     '  clickSpace(w, e) {\n    const folded = this.agentsFolded.has(w.id);\n    if (!w.active) {\n      run("space.select", { id: w.id });\n'
+     '      if (!folded) return;\n      this.agentsFolded.delete(w.id);\n'
+     '    } else if (!this.hasTerms(w.id) || e?.click_count !== 2) return; // over9k-local: folds on a double-click only\n'),
 
     ("rules: to-do rule files", "over9k-todos/todo.sh",
      '  ' + RULE_LOOP_OLD + '\n    [ -d "$(dirname "$f")" ] || continue\n',
