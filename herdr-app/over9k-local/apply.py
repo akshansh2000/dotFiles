@@ -112,11 +112,15 @@ else set -- "$HOME"/.claude/projects/*/*.jsonl "$HOME"/.claude-*/projects/*/*.js
      '''    [ -n "$id" ] && exec claude --resume "$id"
 ''',
      '''    # over9k-local: a session kept in another Claude config dir resumes on that
-    # account: Krypton's through claudek (fish), any other with CLAUDE_CONFIG_DIR.
+    # account: Krypton's through claudek (a fish function on the laptop, a zsh one
+    # on the Mac mini), any other with CLAUDE_CONFIG_DIR.
     if [ -n "$id" ]; then
       for d in "$HOME"/.claude-*/; do
         ls "$d"projects/*/"$id".jsonl >/dev/null 2>&1 || continue
-        [ "$d" = "$HOME/.claude-krypton/" ] && command -v fish >/dev/null 2>&1 && exec fish -c 'claudek $argv' -- --resume "$id"
+        if [ "$d" = "$HOME/.claude-krypton/" ]; then
+          command -v fish >/dev/null 2>&1 && fish -c 'functions -q claudek' 2>/dev/null && exec fish -c 'claudek $argv' -- --resume "$id"
+          command -v zsh >/dev/null 2>&1 && zsh -ic 'whence -w claudek' 2>/dev/null | grep -q ': function' && exec zsh -ic 'claudek "$@"' zsh --resume "$id"
+        fi
         export CLAUDE_CONFIG_DIR="${d%/}"
       done
     fi
@@ -167,13 +171,13 @@ mkdir -p "$u"'''),
     ("accounts: Usage reads every account", "over9k-usage/main.js",
      '    this.mine = { claude, api, plan, account, codex, agy };',
      '''    // over9k-local: each other Claude config dir (claudek's ~/.claude-krypton): its limits
-    // (usage/claude-<name>/claude.json, from claude-statusline.sh) and plan (<dir>/.claude.json).
+    // (usage/claude-<name>/claude.json, from claude-statusline.sh), plan and account (<dir>/.claude.json).
     const others = [];
     const dirs = (await exec("sh", ["-c", 'for d in "$HOME"/.claude-*/; do [ -d "$d" ] && basename "$d"; done']).catch(() => null))?.stdout ?? "";
     for (const d of dirs.split("\\n").filter(Boolean)) {
       const limits = await readJson(`${dir}/${d.replace(/^\\./, "")}/claude.json`);
-      const p = (await exec("sh", ["-c", `jq -r '.oauthAccount.planDisplayName // empty' "$HOME/$1/.claude.json" 2>/dev/null`, "sh", d]).catch(() => null))?.stdout.trim();
-      if (limits) others.push({ name: d.replace(/^\\.claude-/, ""), claude: limits, plan: p });
+      const [p, acc] = ((await exec("sh", ["-c", `jq -r '.oauthAccount.planDisplayName // "", .oauthAccount.accountUuid // ""' "$HOME/$1/.claude.json" 2>/dev/null`, "sh", d]).catch(() => null))?.stdout ?? "").split("\\n").map((x) => x.trim());
+      others.push({ name: d.replace(/^\\.claude-/, ""), claude: limits, plan: p, account: acc || null });
     }
     this.mine = { claude, api, plan, account, codex, agy, others };'''),
     ("accounts: Usage row per account", "over9k-usage/main.js",
@@ -182,15 +186,32 @@ mkdir -p "$u"'''),
     if (codex) {
 ''',
      '''      ].filter(Boolean) });
-      // over9k-local: a row for each other account, after this one (Options' Claude switch covers them too).
+      // over9k-local: a row for each other account, after this one (Options' Claude switch covers them too),
+      // from this computer's reading and connected computers' of the same account: the newest wins.
       for (const o of this.mine.others ?? []) {
-        if (!sub(o.claude)) continue;
-        const f = o.claude.five_hour, w = o.claude.seven_day;
+        const readings = [o.claude, ...Object.values(this.remote).flatMap((r) => r.others ?? [])
+          .filter((x) => x.name === o.name && (!o.account || !x.account || x.account === o.account)).map((x) => x.claude)].filter((x) => x && sub(x));
+        if (!readings.length) continue;
+        const f = readings.map((x) => x.five_hour).reduce(further, null), w = readings.map((x) => x.seven_day).reduce(further, null);
+        const at = Math.max(0, ...readings.map((x) => x.at ?? 0)) || null;
         out.push({ key: `claude-${o.name}`, service: "claude", name: `Claude · ${o.name[0].toUpperCase()}${o.name.slice(1)}`, plan: planName(o.plan), limits: [
-          f && limit("5h", f.used_percentage, f.resets_at, o.claude.at), w && limit("7d", w.used_percentage, w.resets_at, o.claude.at)].filter(Boolean) });
+          f && limit("5h", f.used_percentage, f.resets_at, at), w && limit("7d", w.used_percentage, w.resets_at, at)].filter(Boolean) });
       }
     }
     if (codex) {
+'''),
+    # Other machines' readings of the other accounts too (Krypton on the Mac mini), one JSON
+    # line each after the account line (which is always printed now, so the lines keep their places).
+    ("accounts: other machines' accounts", "over9k-usage/main.js",
+     'echo; ${ACCOUNT}`;\n',
+     '''echo; echo "$(${ACCOUNT})"; for d in "$HOME"/.claude-*/; do k=$(basename "$d" | cut -c2-); [ -s "$u/$k/claude.json" ] && jq -c --arg k "$k" --slurpfile l "$u/$k/claude.json" '{name: ($k | ltrimstr("claude-")), account: (.oauthAccount.accountUuid // null), claude: $l[0]}' "$d.claude.json" 2>/dev/null; done`;
+// over9k-local: REMOTE's last part prints, per other Claude config dir there, {name, account, claude}.
+'''),
+    ("accounts: keep other machines' accounts", "over9k-usage/main.js",
+     '          this.remote[m] = { claude: claude && { ...claude, account: account?.trim() || null }, agy: json(g) };\n',
+     '''          this.remote[m] = { claude: claude && { ...claude, account: account?.trim() || null }, agy: json(g),
+            // over9k-local: its other accounts' readings (REMOTE's lines after the account).
+            others: (r?.stdout ?? "").split("\\n").filter((l) => l.startsWith('{"name":')).map(json).filter(Boolean) };
 '''),
 
     # A limit read before its last reset: "–" and when it was read, not a confident 0%.
@@ -302,6 +323,9 @@ KEYS = {
         "ctrl-shift-tab": "over9k-switcher.prev",
     },
 }
+# macOS: Cmd for the close keys, as upstream's keys.macos.json has them.
+if sys.platform == "darwin":
+    KEYS["layout:over9k"] = {"ctrl-tab": "over9k.switcher", "cmd-shift-w": "over9k.close-tab", "cmd-shift-x": "over9k.close-pane"}
 
 
 def patch_files():

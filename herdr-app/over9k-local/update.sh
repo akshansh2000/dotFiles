@@ -25,7 +25,13 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/over9k
 
 say() { printf '%s\n' "$*"; }
-note() { command -v notify-send >/dev/null 2>&1 && notify-send -a Over9k "$1" "${2:-}" || true; }
+# A desktop notification: notify-send (Linux), else macOS's own.
+note() {
+  if command -v notify-send >/dev/null 2>&1; then notify-send -a Over9k "$1" "${2:-}"
+  elif command -v osascript >/dev/null 2>&1; then
+    osascript -e 'on run a' -e 'display notification (item 2 of a) with title (item 1 of a)' -e 'end run' "Over9k: $1" "${2:-}" >/dev/null 2>&1
+  fi || true
+}
 die() { say "$1"; note "Over9k update stopped" "$1"; exit 1; }
 
 cd "$SRC" || die "No Over9k clone at $SRC"
