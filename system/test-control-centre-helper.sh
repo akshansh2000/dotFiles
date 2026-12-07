@@ -20,6 +20,23 @@ out=$(sh "$H" --dry-run power-profile quiet 2>/dev/null); rc=$?
 if [ $rc -eq 0 ] && printf '%s\n' "$out" | grep -qx 'write quiet -> /sys/firmware/acpi/platform_profile'
 then pass "helper_accepts_valid: power-profile quiet"; else fail "helper_accepts_valid: power-profile quiet (rc=$rc, out=$out)"; fi
 
+# sv actions: a service that is enabled here and not on the never-list
+svc=$(ls /var/service | grep -vxE 'greetd|dbus|elogind|seatd' | head -n 1)
+if [ -n "$svc" ]; then
+	out=$(sh "$H" --dry-run sv-status "$svc" 2>/dev/null); rc=$?
+	if [ $rc -eq 0 ] && [ "$out" = "run sv status /var/service/$svc" ]
+	then pass "helper_accepts_valid: sv-status $svc"; else fail "helper_accepts_valid: sv-status $svc (rc=$rc, out=$out)"; fi
+	out=$(sh "$H" --dry-run sv-restart "$svc" 2>/dev/null); rc=$?
+	if [ $rc -eq 0 ] && [ "$out" = "run sv restart /var/service/$svc" ]
+	then pass "helper_accepts_valid: sv-restart $svc"; else fail "helper_accepts_valid: sv-restart $svc (rc=$rc, out=$out)"; fi
+fi
+# status of a never-restart service is fine
+if [ -d /var/service/greetd ]; then
+	out=$(sh "$H" --dry-run sv-status greetd 2>/dev/null); rc=$?
+	if [ $rc -eq 0 ] && [ "$out" = "run sv status /var/service/greetd" ]
+	then pass "helper_accepts_valid: sv-status greetd"; else fail "helper_accepts_valid: sv-status greetd (rc=$rc, out=$out)"; fi
+fi
+
 # rejects: exit 2, nothing on stdout, and the helper's OWN message on stderr
 # (dash also exits 2 when it can't open a missing file - that must not pass)
 reject() {   # description, then the helper's arguments
@@ -41,6 +58,18 @@ reject "profile turbo"       power-profile turbo
 reject "profile injection"   power-profile 'quiet; reboot'
 reject "unknown verb"        reboot
 reject "no arguments"
+reject "restart greetd"      sv-restart greetd
+reject "restart dbus"        sv-restart dbus
+reject "restart elogind"     sv-restart elogind
+reject "restart seatd"       sv-restart seatd
+reject "sv no such service"  sv-restart no-such-service
+reject "sv path escape"      sv-restart ../../etc
+reject "sv dot name"         sv-status .hidden
+reject "sv dash name"        sv-status -x
+reject "sv injection"        sv-restart 'iwd; reboot'
+reject "sv slash"            sv-status iwd/log
+reject "sv empty"            sv-status ""
+reject "sv extra arg"        sv-restart iwd extra
 
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 exit $fails
