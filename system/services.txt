@@ -14,4 +14,5 @@ nanoklogd
 seatd
 socklog-unix
 sshd
+tailscaled
 udevd

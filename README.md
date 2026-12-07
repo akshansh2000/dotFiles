@@ -70,6 +70,36 @@ before changing anything; they record the non-obvious failures.
    - Zen: link `user.js` and `chrome/userChrome.css` from `~/.config/zen-rice/`
      into the profile.
    - The startpage is served on 127.0.0.1:8123 by `sv/startpage`.
+8. Tools installed by hand, outside xbps, into `~/.local`:
+   - Official tarballs unpacked to `~/.local/opt/<name>`, with a symlink in
+     `~/.local/bin` and a `.desktop` file (Exec/Icon pointed at the unpacked
+     copy) in `~/.local/share/applications/`:
+     - Zen (`opt/zen`, `zen.desktop`; see step 3 for `zen-link.desktop`);
+     - Zed (`opt/zed.app`, `dev.zed.Zed.desktop`);
+     - Blip (`opt/blip`, `net.blip.Blip.desktop`).
+   - Their own installers, which keep versions in their own folders:
+     - Claude Code: the native installer; `~/.local/bin/claude` links into
+       `~/.local/share/claude/versions/`;
+     - codegraph: its installer puts versions in `~/.codegraph/versions/`
+       (`codegraph upgrade` updates it).
+   - Herdr: herdr-app (into `~/.local/share/herdr-app/`, linked from
+     `~/.local/bin`, plus `herdr-app.desktop`) and herdr-core, the `hc`
+     binary (`~/.local/bin/herdr-core`, with `hc` linked to it). Over9k is never
+     installed with upstream's `install.sh`: clone it to
+     `~/.local/src/herdr-over9k`, then run
+     `sh ~/.config/herdr-app/over9k-local/update.sh --install`. `todo` is a
+     two-line wrapper for `herdr-app/mods/over9k-todos/todo.sh`.
+   - Package managers:
+     - `npm install -g --prefix ~/.local @railway/cli` (railway);
+     - `uv tool install oci-cli` (oci);
+     - `uv python install 3.12` (`python3.12`).
+   - A single static binary from the vendor's GitHub releases: cloudflared.
+   - Flatpaks: `flatpak install flathub com.bitwarden.desktop com.slack.Slack
+     com.spotify.Client com.stremio.Stremio`, then
+     `flatpak override --user --env=DISPLAY_MODE=WAYLAND com.bitwarden.desktop`
+     (native Wayland; without it Bitwarden is blurry at 1.5x).
+   - Font: JetBrains Mono into `~/.local/share/fonts/JetBrainsMono/`. It is
+     what `theme/fonts.sh` expects.
 
 ## System files
 

@@ -1,3 +1,4 @@
+7zip
 ImageMagick
 Waybar
 acpi
@@ -40,6 +41,7 @@ git
 git-filter-repo
 github-cli
 gnome-themes-extra
+go
 greetd
 grim
 grub-x86_64-efi
@@ -85,6 +87,7 @@ pipewire
 pkg-config
 polkit-gnome
 poppler-utils
+postgresql-client
 psmisc
 pwvucontrol
 python3-pip
@@ -92,6 +95,7 @@ qalculate-gtk
 qbittorrent
 qt6-wayland
 quickshell
+remmina
 ripgrep
 river
 rofi
@@ -107,6 +111,7 @@ strace
 swaybg
 swayidle
 system-config-printer
+tailscale
 tectonic
 tesseract-ocr
 tesseract-ocr-eng
@@ -119,8 +124,10 @@ udisks2
 unzip
 uv
 vim
+vlc
 wayland-devel
 waylock
+wayvnc
 wdisplays
 webp-pixbuf-loader
 wev
