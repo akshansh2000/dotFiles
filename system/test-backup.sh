@@ -46,6 +46,11 @@ check status_atomic sh -c "[ \"\$(jq -r '.schema,.result' '$BACKUP_STATUS' | tr 
 "$S" set error=boom snapshot_count:=3
 check status_set sh -c "[ \"\$(jq -r '.error' '$BACKUP_STATUS')\" = boom ] && [ \"\$(jq '.snapshot_count' '$BACKUP_STATUS')\" = 3 ]"
 
+# status_updated: every write stamps .updated (ISO-8601), and it moves forward
+"$S" set x=1; u1=$(st .updated); sleep 1.1; "$S" set x=2; u2=$(st .updated)
+if printf '%s' "$u1" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:]{8}[+-][0-9]{2}:[0-9]{2}$' && [ "$u1" != "$u2" ]
+then pass status_updated; else fail status_updated "u1=$u1 u2=$u2"; fi
+
 # run_ok: a run backs up, records the snapshot and touches last-ok
 "$B" run >"$T/out" 2>&1; rc=$?
 if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && st .snapshot_id | grep -qE '^[0-9a-f]{64}$' &&
@@ -70,6 +75,24 @@ head -c 200M /dev/urandom > "$T/data/big"
 "$B" run >"$T/out" 2>&1 & pid=$!; sleep 1; kill -ALRM $pid 2>/dev/null; wait $pid; rc=$?
 if [ $rc -eq 0 ] && [ "$(st .result)" = ok ]; then pass alarm_survives; else fail alarm_survives "rc=$rc $(tail -2 "$T/out" | tr '\n' ' ')"; fi
 rm -f "$T/data/big"
+
+# progress_written: during the upload .progress shows a fraction below 1; at the end it is 1
+head -c 300M /dev/urandom > "$T/data/big2"
+BACKUP_PROGRESS_EVERY=0 "$B" run >"$T/out" 2>&1 & pid=$!
+seen=0
+while kill -0 $pid 2>/dev/null; do
+	p=$(jq -r '.progress.percent // empty' "$BACKUP_STATUS" 2>/dev/null)
+	[ -n "$p" ] && awk -v p="$p" 'BEGIN { exit !(p < 1) }' && seen=1
+	sleep 0.05
+done
+wait $pid
+if [ $seen = 1 ] && [ "$(st .progress.percent)" = 1 ] && [ "$(st .progress.bytes_total)" -gt 300000000 ]
+then pass progress_written; else fail progress_written "seen=$seen final=$(st .progress)"; fi
+rm -f "$T/data/big2"
+
+# integrity_check_field: the weekly restic check lands in .last_integrity_check (no old .last_check)
+BACKUP_FORCE_WEEKLY=1 "$B" run >/dev/null 2>&1
+check integrity_check_field sh -c "[ \"\$(jq -r .last_integrity_check.result '$BACKUP_STATUS')\" = ok ] && [ \"\$(jq -r 'has(\"last_check\")' '$BACKUP_STATUS')\" = false ]"
 
 # battery_low_skips: discharging below 30 % -> skipped, not failed
 echo 0 > "$T/power/AC0/online"; echo Discharging > "$T/power/BAT0/status"; echo 20 > "$T/power/BAT0/capacity"

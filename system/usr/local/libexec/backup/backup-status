@@ -6,7 +6,9 @@
 #
 #   backup-status init          new run: result=running, started=now; keeps
 #                               snapshots, snapshot_count, repo_size, last_ok,
-#                               last_check, icloud_* and next_run from before
+#                               last_integrity_check, icloud_* and next_run
+# Every write stamps "updated" (last activity: a run whose "updated" stops
+# moving while result=running has died).
 #   backup-status set k=v ...   string values; k:=JSON for raw values
 #   backup-status get k         print one value (raw)
 #
@@ -19,7 +21,7 @@ write() {   # write JQ_FILTER [jq args...] : apply to the current file, atomical
 	local cur='{}' tmp
 	[ -s "$F" ] && cur=$(cat "$F")
 	tmp=$(mktemp "$F.XXXXXX") || exit 1
-	if printf '%s' "$cur" | jq "$@" "$filter" > "$tmp"; then
+	if printf '%s' "$cur" | jq --arg updated "$(now)" "$@" "($filter) | .updated = \$updated" > "$tmp"; then
 		chmod 0644 "$tmp" && mv -f "$tmp" "$F"
 	else
 		rm -f "$tmp"; exit 1
@@ -30,7 +32,7 @@ case $1 in
 init)
 	write '{schema: 1, result: "running", phase: "start", started: $now}
 		+ (with_entries(select(.key | IN("snapshots","snapshot_count","repo_size","last_ok",
-			"last_check","icloud_pending","icloud_synced_at","mac_free_bytes","next_run"))))' \
+			"last_integrity_check","icloud_pending","icloud_synced_at","mac_free_bytes","next_run"))))' \
 		--arg now "$(now)" ;;
 set)
 	shift

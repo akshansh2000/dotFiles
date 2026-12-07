@@ -117,6 +117,25 @@ cmd_ns() {   # (inside the namespace) bind the frozen paths, then exec CMD
 	exec "$@"
 }
 
+# restic --json prints a status line about once a second while it uploads;
+# write it to status.json as .progress at most every BACKUP_PROGRESS_EVERY s
+# (default 30) and pass the final summary line through.
+PROGRESS_EVERY=${BACKUP_PROGRESS_EVERY:-30}
+progress_filter() {
+	local line next=0
+	while IFS= read -r line; do
+		case $line in
+		*'"message_type":"summary"'*)
+			printf '%s\n' "$line"
+			"$STATUS" set progress:="$(printf '%s' "$line" | jq -c '{percent: 1, bytes_done: .total_bytes_processed, bytes_total: .total_bytes_processed, eta_s: 0}')" ;;
+		*'"message_type":"status"'*)
+			[ "${EPOCHREALTIME%.*}" -ge "$next" ] || continue
+			next=$(( ${EPOCHREALTIME%.*} + PROGRESS_EVERY ))
+			"$STATUS" set progress:="$(printf '%s' "$line" | jq -c '{percent: (.percent_done // 0), bytes_done: (.bytes_done // 0), bytes_total: (.total_bytes // 0), eta_s: (.seconds_remaining // null)}')" ;;
+		esac
+	done
+}
+
 backup_paths() {   # restic backup of BACKUP_PATHS; JSON lines on stdout
 	# shellcheck disable=SC2086
 	in_snapshot restic -o sftp.args="$BACKUP_SFTP_ARGS" backup --json --exclude-caches --exclude-file "$BACKUP_EXCLUDES" \
@@ -149,9 +168,8 @@ cmd_run() {
 	make_snapshot || fail "btrfs snapshot failed: $(last_err)"
 
 	"$STATUS" set phase=backup
-	local out summary
-	out=$(backup_paths 2>>"$ERRLOG")
-	summary=$(printf '%s\n' "$out" | jq -c 'select(.message_type == "summary")' 2>/dev/null | tail -n 1)
+	local summary
+	summary=$(backup_paths 2>>"$ERRLOG" | progress_filter | tail -n 1)
 	cleanup_snapshot
 	[ -n "$summary" ] || fail "restic backup failed: $(last_err)"
 	"$STATUS" set snapshot_id="$(printf '%s' "$summary" | jq -r .snapshot_id)" \
@@ -165,9 +183,9 @@ cmd_run() {
 		r forget --prune --max-unused unlimited $BACKUP_KEEP >/dev/null 2>>"$ERRLOG" ||
 			fail "restic forget/prune failed: $(last_err)"
 		if r check --with-cache >/dev/null 2>>"$ERRLOG"; then
-			"$STATUS" set last_check:="$(jq -nc --arg at "$(now)" '{at: $at, result: "ok"}')"
+			"$STATUS" set last_integrity_check:="$(jq -nc --arg at "$(now)" '{at: $at, result: "ok"}')"
 		else
-			"$STATUS" set last_check:="$(jq -nc --arg at "$(now)" --arg e "$(last_err)" '{at: $at, result: "failed", error: $e}')"
+			"$STATUS" set last_integrity_check:="$(jq -nc --arg at "$(now)" --arg e "$(last_err)" '{at: $at, result: "failed", error: $e}')"
 		fi
 	fi
 
