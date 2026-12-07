@@ -1,0 +1,53 @@
+#!/bin/bash
+# backup-status: the one writer of the backup's status file, read by the
+# Control centre's Backups section (contract agreed with it 2026-12-08:
+# "schema": 1, ISO-8601 times with offset, atomic temp+rename, mode 0644,
+# result = running|ok|failed|skipped).
+#
+#   backup-status init          new run: result=running, started=now; keeps
+#                               snapshots, snapshot_count, repo_size, last_ok,
+#                               last_check, icloud_* and next_run from before
+#   backup-status set k=v ...   string values; k:=JSON for raw values
+#   backup-status get k         print one value (raw)
+#
+# BACKUP_STATUS overrides the path (tests).
+F=${BACKUP_STATUS:-/var/lib/backup/status.json}
+now() { date --iso-8601=seconds; }
+
+write() {   # write JQ_FILTER [jq args...] : apply to the current file, atomically
+	local filter=$1; shift
+	local cur='{}' tmp
+	[ -s "$F" ] && cur=$(cat "$F")
+	tmp=$(mktemp "$F.XXXXXX") || exit 1
+	if printf '%s' "$cur" | jq "$@" "$filter" > "$tmp"; then
+		chmod 0644 "$tmp" && mv -f "$tmp" "$F"
+	else
+		rm -f "$tmp"; exit 1
+	fi
+}
+
+case $1 in
+init)
+	write '{schema: 1, result: "running", phase: "start", started: $now}
+		+ (with_entries(select(.key | IN("snapshots","snapshot_count","repo_size","last_ok",
+			"last_check","icloud_pending","icloud_synced_at","mac_free_bytes","next_run"))))' \
+		--arg now "$(now)" ;;
+set)
+	shift
+	args=() filter='.'
+	i=0
+	for kv; do
+		case $kv in
+		*:=*) k=${kv%%:=*}; args+=(--argjson "v$i" "${kv#*:=}") ;;
+		*=*)  k=${kv%%=*};  args+=(--arg "v$i" "${kv#*=}") ;;
+		*) echo "backup-status: bad pair: $kv" >&2; exit 2 ;;
+		esac
+		filter="$filter | .[\"$k\"] = \$v$i"
+		i=$((i + 1))
+	done
+	write "$filter" "${args[@]}" ;;
+get)
+	[ -s "$F" ] && jq -r --arg k "$2" '.[$k] // empty' "$F" ;;
+*)
+	echo "usage: backup-status init | set k=v|k:=json ... | get k" >&2; exit 2 ;;
+esac

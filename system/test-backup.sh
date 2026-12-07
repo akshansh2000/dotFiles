@@ -1,0 +1,105 @@
+#!/bin/bash
+# Tests for the laptop backup (system/usr/local/libexec/backup/), run on the
+# STAGED copies as the normal user against a throwaway local restic repo: no
+# root, no snapshot, no Mac (except the "unreachable" case, which aims at a
+# documentation address that never answers):
+#   system/test-backup.sh
+# Prints PASS/FAIL per case; exits non-zero if any case fails.
+D="$(cd "$(dirname "$0")" && pwd)/usr/local/libexec/backup"
+B="$D/backup" S="$D/backup-status"
+fails=0
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1${2:+ ($2)}"; fails=$((fails + 1)); }
+check() { local n=$1; shift; if "$@"; then pass "$n"; else fail "$n"; fi; }
+
+T=$(mktemp -d /tmp/backup-test.XXXXXX)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/data/.cache" "$T/power/AC0" "$T/power/BAT0" "$T/bin"
+echo hello > "$T/data/keep.txt"; echo junk > "$T/data/.cache/junk.txt"
+echo 1 > "$T/power/AC0/online"; echo Charging > "$T/power/BAT0/status"; echo 80 > "$T/power/BAT0/capacity"
+echo test-password > "$T/password"
+printf '%s\n' "$T/data/.cache" > "$T/excludes"
+cat > "$T/env" <<EOF
+RESTIC_REPOSITORY='$T/repo'
+RESTIC_PASSWORD_FILE='$T/password'
+RESTIC_CACHE_DIR='$T/cache'
+BACKUP_SFTP_ARGS='-o UserKnownHostsFile=$T/known_hosts'
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE RESTIC_CACHE_DIR
+BACKUP_PATHS='$T/data'
+BACKUP_EXCLUDES='$T/excludes'
+MAC=nobody@192.0.2.1
+MAC_HELPER=/nonexistent
+BACKUP_KEEP='--keep-daily 7'
+BACKUP_SCHEDULE='-H16'
+EOF
+export BACKUP_ENV="$T/env" BACKUP_STATUS="$T/status.json" BACKUP_LOCK="$T/lock" \
+	BACKUP_LASTOK="$T/last-ok" BACKUP_POWER_DIR="$T/power" \
+	BACKUP_NO_SNAPSHOT=1 BACKUP_NO_MAC=1 BACKUP_RETRY_WAIT=1 BACKUP_BUSY_WAIT=0
+restic -r "$T/repo" --password-file "$T/password" init -q >/dev/null 2>&1 || { echo "cannot init test repo"; exit 1; }
+st() { jq -r "$1" "$BACKUP_STATUS" 2>/dev/null; }
+
+# status_atomic: init writes a valid file, schema 1, running, mode 644
+"$S" init
+check status_atomic sh -c "[ \"\$(jq -r '.schema,.result' '$BACKUP_STATUS' | tr '\n' ' ')\" = '1 running ' ] && [ \"\$(stat -c %a '$BACKUP_STATUS')\" = 644 ] && ! ls '$T'/status.json.* >/dev/null 2>&1"
+
+# status_set: string and raw JSON values
+"$S" set error=boom snapshot_count:=3
+check status_set sh -c "[ \"\$(jq -r '.error' '$BACKUP_STATUS')\" = boom ] && [ \"\$(jq '.snapshot_count' '$BACKUP_STATUS')\" = 3 ]"
+
+# run_ok: a run backs up, records the snapshot and touches last-ok
+"$B" run >"$T/out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && st .snapshot_id | grep -qE '^[0-9a-f]{64}$' &&
+	[ "$(st .snapshot_count)" = 1 ] && [ "$(st '.snapshots|length')" = 1 ] && [ -e "$BACKUP_LASTOK" ] &&
+	st .next_run | grep -qE '^20[0-9]{2}-.*T16:00:00'
+then pass run_ok; else fail run_ok "rc=$rc $(tail -3 "$T/out" | tr '\n' ' ') status=$(cat "$BACKUP_STATUS")"; fi
+
+# excludes: the .cache file is not in the snapshot, keep.txt is
+ls_out=$(restic -r "$T/repo" --password-file "$T/password" ls latest 2>/dev/null)
+check excludes sh -c "printf '%s\n' \"\$1\" | grep -q 'keep.txt' && ! printf '%s\n' \"\$1\" | grep -q 'junk.txt'" _ "$ls_out"
+
+# already_running: with the lock held, run exits 0 quickly and leaves status alone
+before=$(cat "$BACKUP_STATUS")
+( flock 9; sleep 5 ) 9>"$BACKUP_LOCK" & holder=$!; sleep 0.5
+start=$SECONDS; "$B" run >/dev/null 2>&1; rc=$?
+if [ $rc -eq 0 ] && [ $((SECONDS - start)) -le 2 ] && [ "$(cat "$BACKUP_STATUS")" = "$before" ]
+then pass already_running; else fail already_running "rc=$rc"; fi
+kill $holder 2>/dev/null; wait $holder 2>/dev/null
+
+# alarm_survives: SIGALRM (sv alarm = "back up now") must not kill a running backup
+head -c 200M /dev/urandom > "$T/data/big"
+"$B" run >"$T/out" 2>&1 & pid=$!; sleep 1; kill -ALRM $pid 2>/dev/null; wait $pid; rc=$?
+if [ $rc -eq 0 ] && [ "$(st .result)" = ok ]; then pass alarm_survives; else fail alarm_survives "rc=$rc $(tail -2 "$T/out" | tr '\n' ' ')"; fi
+rm -f "$T/data/big"
+
+# battery_low_skips: discharging below 30 % -> skipped, not failed
+echo 0 > "$T/power/AC0/online"; echo Discharging > "$T/power/BAT0/status"; echo 20 > "$T/power/BAT0/capacity"
+"$B" run >/dev/null 2>&1
+check battery_low_skips sh -c "[ \"\$(jq -r .result '$BACKUP_STATUS')\" = skipped ]"
+echo 1 > "$T/power/AC0/online"; echo Charging > "$T/power/BAT0/status"; echo 80 > "$T/power/BAT0/capacity"
+
+# unreachable: Mac checks on, Mac never answers -> failed, error names the Mac, quick exit
+start=$SECONDS; BACKUP_NO_MAC=0 "$B" run >/dev/null 2>&1; rc=$?
+if [ $rc -ne 0 ] && [ $((SECONDS - start)) -le 30 ] && [ "$(st .result)" = failed ] && st .error | grep -qi mac
+then pass unreachable; else fail unreachable "rc=$rc t=$((SECONDS - start)) err=$(st .error)"; fi
+
+# clock_wrong: a clock in 2023 (the RTC-reset bug) -> failed with a clock error
+cat > "$T/bin/date" <<'EOF'
+#!/bin/sh
+case "$*" in *%Y*) [ "$*" = +%Y ] && { echo 2023; exit; } ;; esac
+exec /usr/bin/date "$@"
+EOF
+chmod +x "$T/bin/date"
+PATH="$T/bin:$PATH" "$B" run >/dev/null 2>&1
+check clock_wrong sh -c "[ \"\$(jq -r .result '$BACKUP_STATUS')\" = failed ] && jq -r .error '$BACKUP_STATUS' | grep -qi clock"
+
+# stale_running: a "running" left by a killed run is replaced by the next run
+"$S" set result=running started=2020-01-01T00:00:00+00:00
+"$B" run >/dev/null 2>&1
+check stale_running sh -c "[ \"\$(jq -r .result '$BACKUP_STATUS')\" = ok ] && [ \"\$(jq -r .started '$BACKUP_STATUS')\" != 2020-01-01T00:00:00+00:00 ]"
+
+# keeps history: init keeps the snapshot list and last_ok of the previous run
+"$S" init
+check init_keeps_history sh -c "[ \"\$(jq '.snapshots|length' '$BACKUP_STATUS')\" -ge 1 ] && [ \"\$(jq -r .last_ok '$BACKUP_STATUS')\" != null ]"
+
+[ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
+[ $fails -eq 0 ]
