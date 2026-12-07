@@ -96,6 +96,7 @@ qbittorrent
 qt6-wayland
 quickshell
 remmina
+restic
 ripgrep
 river
 rofi
@@ -106,6 +107,7 @@ satty
 scrcpy
 seatd
 slurp
+snooze
 socklog-void
 strace
 swaybg

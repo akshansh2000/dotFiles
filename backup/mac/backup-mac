@@ -1,0 +1,96 @@
+#!/bin/zsh
+# backup-mac VERB: the Mac side of the laptop's restic backup, called over
+# Tailscale SSH by /usr/local/libexec/backup/backup on the laptop.
+# The repository lives in iCloud Drive; Apple's client uploads it, and
+# "Optimize Mac Storage" would only free the local copies when the disk runs
+# low, so this helper frees them itself once they are uploaded.
+#
+# HARD-WON (2026-12-08): a process started over ssh does NOT trigger iCloud
+# downloads - a cloud-only file reads as 0 bytes (cat) or "Failure" (sftp).
+# Anything restic reads must be `brctl download`ed first: prefetch (metadata,
+# before every run) and fetch (packs, before a restore).
+#
+#   state            JSON {pending, pending_bytes, free_bytes, at}; changes nothing
+#   prefetch         download config, keys/, index/, snapshots/; wait (10 min max)
+#   settle [secs]    wait until everything is uploaded (default 7200 s), then
+#                    evict the uploaded packs under data/; adds "evicted"
+#   fetch            pack ids on stdin (64 hex, one per line) -> download them
+#
+# Every verb prints ONE JSON object on stdout with "ok" (false + "error" on
+# failure): Tailscale SSH on this Mac returns exit status 0 for everything
+# (found 2026-12-08), so callers must check .ok, not $?.
+# REPO may be overridden (tests); exit 1 = failure, 2 = usage (local use only).
+emulate -L zsh
+setopt pipefail extendedglob
+REPO=${REPO:-/Users/akshansh/Library/Mobile Documents/com~apple~CloudDocs/Backups/void-laptop}
+STATE=/Users/akshansh/.local/bin/icloud-state
+JQ=/usr/bin/jq
+
+die() {   # die CODE MESSAGE
+	print -u2 "backup-mac: $2"
+	$JQ -nc --arg e "$2" '{ok:false, error:$e}'
+	exit $1
+}
+now() { date +%Y-%m-%dT%H:%M:%S%z | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2/'; }
+free_bytes() { print $(( $(df -k /System/Volumes/Data | awk 'NR==2 {print $4}') * 1024 )); }
+state_json() {   # state_json [extra jq object]
+	local extra=${1:-'{}'}
+	"$STATE" "$REPO" | $JQ -c --argjson free "$(free_bytes)" --arg at "$(now)" --argjson extra "$extra" \
+		'{ok:true, pending, pending_bytes, free_bytes: $free, at: $at} + $extra'
+}
+cloud_only() {   # cloud_only PATH: how many files under PATH are still cloud-only
+	if [[ -d $1 ]]; then "$STATE" "$1" | $JQ .dataless
+	elif ls -lO "$1" | grep -q dataless; then print 1
+	else print 0; fi
+}
+wait_local() {   # wait_local SECS PATH... : until none of the paths is cloud-only
+	local end=$((SECONDS + $1)) left p; shift
+	while (( SECONDS < end )); do
+		left=0
+		for p in "$@"; do [[ -e $p ]] && (( left += $(cloud_only "$p") )); done
+		(( left == 0 )) && return 0
+		sleep 3
+	done
+	return 1
+}
+
+[[ $1 == (state|prefetch|settle|fetch) ]] || die 2 "usage: backup-mac state|prefetch|settle [secs]|fetch  (pack ids on stdin)"
+[[ -d $REPO ]] || die 1 "no repository at $REPO"
+cd "$REPO" || die 1 "cannot enter $REPO"
+
+case $1 in
+state)
+	state_json ;;
+prefetch)
+	local -a meta=(config keys index snapshots)
+	local f
+	for f in $meta; do
+		[[ -e $f ]] || continue
+		if [[ -d $f ]]; then for x in $f/*(N.); do brctl download "$x" >/dev/null; done
+		else brctl download "$f" >/dev/null; fi
+	done
+	wait_local 600 $meta || die 1 "prefetch timed out"
+	state_json ;;
+settle)
+	local secs=${2:-7200} end
+	end=$((SECONDS + secs))
+	until (( $("$STATE" "$REPO" | $JQ .pending) == 0 )); do
+		(( SECONDS < end )) || die 1 "upload to iCloud not finished after ${secs}s"
+		sleep 15
+	done
+	local n=0 p
+	for p in ${(f)"$("$STATE" "$REPO" --list | $JQ -r '.items[] | select(.uploaded and (.dataless|not) and (.path|startswith("data/"))) | .path')"}; do
+		brctl evict "$p" >/dev/null && (( n++ ))
+	done
+	state_json "{\"evicted\":$n}" ;;
+fetch)
+	local -a paths
+	local id
+	while IFS= read -r id; do
+		[[ $id == [0-9a-f](#c64) ]] || die 1 "not a pack id: $id"
+		paths+=("data/${id[1,2]}/$id")
+	done
+	for id in $paths; do brctl download "$id" >/dev/null || die 1 "no pack $id"; done
+	wait_local 1800 $paths || die 1 "fetch timed out"
+	print "{\"ok\":true,\"fetched\":${#paths}}" ;;
+esac

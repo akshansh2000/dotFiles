@@ -28,6 +28,9 @@
 # --- system (staged /etc copies + inventories) ---
 !/system/
 
+# --- laptop backup: Mac-side helpers (the laptop side is staged in system/) ---
+!/backup/
+
 # --- runit user services (~/.local/sv is a symlink to here) ---
 !/sv/
 /sv/*/supervise/
