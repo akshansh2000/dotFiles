@@ -32,7 +32,7 @@ checks:
   - enabled: dbus
   - proc: dbus-daemon
   - enabled: elogind
-  - proc: elogind-daemon
+  - proc: elogind
 ---
 Two runit trees: the session's own daemons under `sv/`, yours to restart, and the system's under `/var/service/`, which need sudo.
 
@@ -65,7 +65,7 @@ sv restart ~/.local/sv/waybar
 - state here comes from the runsv tree in /proc, best-effort
 
 ## Known issues
-> [!WARNING]
-> elogind restart-looped every second: greetd's PAM session bus-activated it at boot before runsv started it, so runit's copy kept exiting "already running". Fix staged 2026-12-07: `run` waits up to 15 s for `check` (login1 on the bus). Verify after a reboot.
+> [!NOTE]
+> Until 2026-12-07 elogind restart-looped every second: greetd's PAM session bus-activated it at boot before runsv started it. Now greetd's `run` waits for elogind's `check` (login1 on the bus); verified after a reboot, the wait was under a second.
 > [!NOTE]
 > tailscaled (enabled 2026-11-25) is missing from `system/services.txt`.
