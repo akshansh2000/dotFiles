@@ -42,17 +42,53 @@ FloatingWindow {
 		const i = Topics.topics.findIndex(t => t.id === id);
 		if (i >= 0) {
 			current = i;
+			currentId = id;
 			pendingTopic = "";
 		} else {
 			pendingTopic = id;
 		}
 	}
 
+	// A section can open another topic and hand it something (2026-12-07):
+	// it declares `signal openTopic(string id, var arg)`; the arg reaches the
+	// new section's `topicArg` property, if it has one, once it has loaded
+	// (Services -> Login & logs with that service's log picked).
+	property var topicArg: null
+
+	function openTopicWith(id: string, arg: var) {
+		topicArg = arg === undefined ? null : arg;
+		openTopic(id);
+	}
+
+	// The open topic is remembered by id, not only by its place in the list:
+	// a doc added or removed while the window is open shifts the indexes, and
+	// the window used to jump to whatever topic took the old place (seen
+	// 2026-12-03, Storage -> Power when services.md appeared).
+	property string currentId: ""
+
+	// Read the list itself, not `topic`: in this handler that binding may
+	// still hold the previous topic (seen in testing, 2026-12-07).
+	function syncId() {
+		const n = Topics.topics.length;
+		if (n)
+			currentId = Topics.topics[Math.min(current, n - 1)].id;
+	}
+
+	onCurrentChanged: syncId()
+	Component.onCompleted: syncId()
+
 	Connections {
 		target: Topics
 		function onTopicsChanged() {
-			if (cc.pendingTopic !== "")
+			if (cc.pendingTopic !== "") {
 				cc.openTopic(cc.pendingTopic);
+				return;
+			}
+			const i = cc.currentId === "" ? -1 : Topics.topics.findIndex(t => t.id === cc.currentId);
+			if (i >= 0)
+				cc.current = i;
+			else
+				cc.syncId();
 		}
 	}
 
@@ -115,14 +151,29 @@ FloatingWindow {
 				font.bold: true
 			}
 
-			// A topic's own controls, when sections/<Id>.qml exists ...
+			// A topic's own controls, when sections/<Id>.qml exists ... The
+			// Loader fills the rest of the centre (bottom anchor, 2026-12-07), so
+			// the section gets that size and a long one scrolls inside itself.
 			Loader {
+				id: controls
 				anchors.top: heading.bottom
 				anchors.topMargin: 26
 				anchors.left: parent.left
 				anchors.right: parent.right
+				anchors.bottom: parent.bottom
 				active: !!cc.topic && cc.topic.controls !== ""
 				source: active ? Qt.resolvedUrl("sections/" + cc.topic.controls + ".qml") : ""
+				onLoaded: {
+					if (cc.topicArg !== null && item.topicArg !== undefined)
+						item.topicArg = cc.topicArg;
+					cc.topicArg = null;
+				}
+			}
+
+			Connections {
+				target: controls.item
+				ignoreUnknownSignals: true
+				function onOpenTopic(id, arg) { cc.openTopicWith(id, arg); }
 			}
 
 			// ... otherwise its files, so every section is useful from day one.

@@ -1,6 +1,6 @@
 ---
 title: Display & wallpaper
-order: 1
+order: 20
 icon: F0379
 paths:
   config:

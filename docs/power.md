@@ -1,6 +1,6 @@
 ---
 title: Power & battery
-order: 3
+order: 22
 icon: F0079
 paths:
   services:

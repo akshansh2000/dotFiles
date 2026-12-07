@@ -64,6 +64,7 @@
 !/quickshell/
 /quickshell/Theme.qml
 /quickshell/control/__pycache__/
+/quickshell/control/scripts/__pycache__/
 
 # --- terminals, shell, tools ---
 !/foot/
