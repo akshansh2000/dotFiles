@@ -78,7 +78,7 @@
 		"restart-interval": 5
 	},
 	"tray": {
-		"spacing": 8
+		"spacing": 20
 	},
 	// "signal" lets the menu scripts force an immediate refresh with
 	// `pkill -RTMIN+8 waybar` after they change something, so the bar reacts
