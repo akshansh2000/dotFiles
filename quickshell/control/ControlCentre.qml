@@ -15,6 +15,7 @@ FloatingWindow {
 	property int current: 0
 	property bool shown: false
 	property bool helpShown: false
+	property bool searchShown: false
 	property int focusPanel: 0          // 0 sections, 1 controls, 2 docs (Tab)
 	readonly property var topic: Topics.topics.length ? Topics.topics[Math.min(current, Topics.topics.length - 1)] : null
 
@@ -32,6 +33,37 @@ FloatingWindow {
 
 	function reload() {
 		Topics.reload();
+	}
+
+	// `/` search (SearchOverlay.qml, 2026-12-07).
+	function openSearch() {
+		searchShown = true;
+		searchBox.open();
+	}
+
+	function closeSearch() {
+		searchShown = false;
+		content.forceActiveFocus();
+	}
+
+	// A search hit: its topic, with the match marked in the docs panel (a
+	// file hit selects its chip instead); Shift+Enter on a file opens it.
+	function openHit(hit: var, openFile: bool) {
+		closeSearch();
+		if (openFile) {
+			Quickshell.execDetached([Topics.root + "/quickshell/control/open-path.sh", hit.entry.full]);
+			return;
+		}
+		// a key hit: the Keybindings section selects that keybindings.conf line
+		openTopicWith(hit.topic, hit.kind === "key" ? { line: hit.line } : null);
+		if (hit.kind === "file") {
+			right.selected = hit.entry;
+			right.scrollBy(100000);          // the file chips are at the end
+		} else if (hit.kind === "doc" || hit.kind === "command") {
+			const q = searchBox.query;
+			right.highlight = hit.label.toLowerCase().includes(q.toLowerCase()) ? q
+				: q.split(/\s+/).reduce((a, b) => b.length > a.length ? b : a, "");
+		}
 	}
 
 	// On a first open the topics may not be read yet: remember the request
@@ -201,6 +233,14 @@ FloatingWindow {
 			anchors.fill: parent
 			visible: cc.helpShown
 			bindings: keymap.bindings
+		}
+
+		SearchOverlay {
+			id: searchBox
+			anchors.fill: parent
+			visible: cc.searchShown
+			onClosed: cc.closeSearch()
+			onPicked: (hit, openFile) => cc.openHit(hit, openFile)
 		}
 	}
 }

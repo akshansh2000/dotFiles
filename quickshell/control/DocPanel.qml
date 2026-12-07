@@ -18,9 +18,12 @@ Rectangle {
 	property var topic: null
 	property bool focused: false
 	property var selected: null        // the file chip under the mouse
+	// Text marked wherever it appears in the doc: set by `/` search when it
+	// opens a topic (2026-12-07); cleared when the topic changes.
+	property string highlight: ""
 
 	readonly property string topicId: topic ? topic.id : ""
-	onTopicIdChanged: { scroll.contentItem.contentY = 0; selected = null; }
+	onTopicIdChanged: { scroll.contentItem.contentY = 0; selected = null; highlight = ""; }
 
 	function scrollBy(px: real) {
 		const f = scroll.contentItem;
@@ -72,7 +75,18 @@ Rectangle {
 			'<a href="' + u + '" style="color:' + Theme.mauve + ';text-decoration:none">' + t + '</a>');
 		h = h.replace(/`([^`]+)`/g, '<code style="color:' + Theme.subtext0 + '">$1</code>');
 		h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
-		return h;
+		return mark(h);
+	}
+
+	// Mark `highlight` in rich text, outside the tags only.
+	function mark(h: string): string {
+		if (highlight.length < 2)
+			return h;
+		const esc = highlight.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+			.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const re = new RegExp("(" + esc + ")", "gi");
+		return h.split(/(<[^>]*>)/).map(part => part.startsWith("<") ? part
+			: part.replace(re, '<span style="background-color:' + Theme.yellow + ';color:' + Theme.crust + '">$1</span>')).join("");
 	}
 
 	component Md: Text {

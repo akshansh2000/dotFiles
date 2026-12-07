@@ -36,12 +36,14 @@ Where everything is, why, and how it works - and changes made by running the scr
 - Sections: one per `docs/*.md`, live-reloaded
 - Controls: `sections/<Id>.qml` when it exists
 - Keys: press ? for all of them
+- Search: `/` over titles, files, doc text, keybindings
 
 ## How it works
 - every `docs/*.md` is a section; its front matter lists the files by role
 - the doc's body becomes this panel: summary, facts, cards, callouts
 - click a file chip or a linked name to open it: folder → yazi, file → nvim
 - a file only root can edit opens with sudoedit (password first, nvim as you)
+- `/` search: titles and paths match fuzzily (letters close together), doc lines and keys need the words as typed; Enter marks the hit in this panel, Shift+Enter opens a file
 > [!IMPORTANT]
 > The app is loaded by file URL, not imported, so a typo in it can only break this window, never the OSD.
 

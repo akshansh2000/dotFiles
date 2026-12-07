@@ -11,6 +11,7 @@ QtObject {
 		{ keys: ["k", "Up"], action: "prev", help: "Previous section (scrolls the docs when the right panel has focus)" },
 		{ keys: ["1-9"], action: "jump", help: "Jump to section 1-9" },
 		{ keys: ["Tab"], action: "focus", help: "Move focus: sections → controls → docs" },
+		{ keys: ["/"], action: "search", help: "Search topics, files, doc text and keybindings" },
 		{ keys: ["r"], action: "reload", help: "Re-read docs/ (editing a doc also reloads by itself)" },
 		{ keys: ["?"], action: "help", help: "Show or hide this list" },
 		{ keys: ["q", "Esc"], action: "close", help: "Close this list, or hide the window" }
@@ -41,6 +42,7 @@ QtObject {
 		case "focus": cc.focusPanel = (cc.focusPanel + 1) % 3; break;
 		case "reload": cc.reload(); break;
 		case "help": cc.helpShown = !cc.helpShown; break;
+		case "search": cc.openSearch(); break;
 		case "close":
 			if (cc.helpShown)
 				cc.helpShown = false;
