@@ -1,0 +1,25 @@
+# Laptop backup settings, sourced (as root) by /usr/local/libexec/backup/backup.
+# Staged in ~/.config/system/etc/backup/env; install with system/install.sh.
+# The repository password is NOT here: /etc/backup/password (0600 root, never
+# in the repo; a copy is in Bitwarden). Design + pitfalls: docs/backups.md.
+
+# restic writes over sftp (Tailscale SSH) into the Mac mini's iCloud Drive;
+# Apple's client uploads it. Root reaches the Mac through the tailnet's SSH
+# rules (no key). The path has spaces: keep the quotes.
+RESTIC_REPOSITORY='sftp:akshansh@mac-mini.tailf717b4.ts.net:/Users/akshansh/Library/Mobile Documents/com~apple~CloudDocs/Backups/void-laptop'
+RESTIC_PASSWORD_FILE=/etc/backup/password
+RESTIC_CACHE_DIR=/var/cache/restic
+BACKUP_SFTP_ARGS='-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/var/lib/backup/known_hosts -o ServerAliveInterval=30 -o ServerAliveCountMax=4'
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE RESTIC_CACHE_DIR
+
+# What to back up (no spaces in these paths). Everything else is either in the
+# dotfiles repo / package lists or rebuilds itself.
+BACKUP_PATHS='/home/akshansh /etc /root /usr/local /var/lib/iwd /var/lib/bluetooth /var/lib/tailscale'
+BACKUP_EXCLUDES=/etc/backup/excludes
+
+# The Mac-side helper (~/.config/backup/mac/backup-mac, deployed there).
+MAC=akshansh@mac-mini.tailf717b4.ts.net
+MAC_HELPER=/Users/akshansh/.local/bin/backup-mac
+
+# Retention: kept snapshots after each weekly forget.
+BACKUP_KEEP='--keep-daily 7 --keep-weekly 4 --keep-monthly 12'

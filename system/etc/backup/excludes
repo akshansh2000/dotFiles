@@ -1,0 +1,13 @@
+# restic --exclude-file for the laptop backup (one pattern per line).
+# Only things that rebuild themselves; restic also skips any folder with a
+# CACHEDIR.TAG (--exclude-caches).
+/home/akshansh/.cache
+/home/akshansh/.npm
+**/node_modules
+/home/akshansh/.local/share/Trash
+/home/akshansh/.var/app/*/cache
+/home/akshansh/.local/share/claude/versions
+/home/akshansh/go/pkg
+/home/akshansh/.cargo/registry
+/home/akshansh/.local/share/uv
+/root/.cache

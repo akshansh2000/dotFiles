@@ -43,6 +43,8 @@ hint() {   # what makes the new file take effect
 	etc/xbps.d/*)       echo "  -> used by the next xbps-install -S" ;;
 	etc/sv/*)           echo "  -> used when runit next starts that service: reboot (never restart greetd, elogind, seatd or dbus from inside the session)" ;;
 	usr/local/libexec/control-centre-helper) echo "  -> used by the Control centre's pkexec calls" ;;
+	etc/backup/*)       echo "  -> used by the next backup run" ;;
+	usr/local/libexec/backup/*) echo "  -> used by the next backup run (sudo sv alarm backup runs one now)" ;;
 	esac
 }
 
