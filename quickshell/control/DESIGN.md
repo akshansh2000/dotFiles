@@ -203,8 +203,12 @@ paths:                       # groups BY ROLE; names are free-form, shown in wri
   logs:
     - /tmp/runsvdir-user.log            # ... or absolute / ~-prefixed
 checks:                      # optional, for the Overview health panel (§7, idea 12)
-  - sv: wireplumber
-  - path: /run/asus-kbd-backlight
+  - sv: wireplumber          # user service ~/.local/sv/NAME is up (sv status)
+  - path: /run/asus-kbd-backlight   # exists (same path rules as paths:)
+  - proc: iwd                # a process with this name runs (system daemons:
+                             #   their supervise/ is root's, sv can't tell)
+  - enabled: iwd             # /var/service/NAME exists
+  - pkg: libspa-bluetooth    # installed (xbps-query)
 ---
 Markdown body...
 ```

@@ -12,8 +12,9 @@ instead of being ignored, so a typo is visible in the app:
       - wireplumber/      relative to --root, or ~/..., or absolute
       - path: river/keybindings.conf
         note: the volume / mic block
-  checks:
-    - sv: wireplumber
+  checks:                 one-key maps; the key isn't validated here, the
+    - sv: wireplumber     Overview runs them (scripts/overview-status.py):
+                          sv, path, proc, enabled, pkg
 
 See quickshell/control/DESIGN.md (sections 4.3 and 5) for the whole contract.
 

@@ -24,6 +24,10 @@ paths:
   keys:
     - path: river/keybindings.conf
       note: the Armoury Crate button opens this window
+checks:
+  - pkg: python3
+  - pkg: inotify-tools
+  - path: /usr/local/libexec/control-centre-helper
 ---
 Where everything is, why, and how it works - and changes made by running the scripts that already exist. The config files stay the truth; everything still works from a terminal.
 

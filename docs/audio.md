@@ -1,6 +1,6 @@
 ---
 title: Audio
-order: 2
+order: 21
 icon: F057E
 paths:
   config:
@@ -25,6 +25,9 @@ checks:
   - sv: pipewire
   - sv: wireplumber
   - sv: pipewire-pulse
+  - enabled: bluetoothd
+  - proc: bluetoothd
+  - pkg: libspa-bluetooth
 ---
 PipeWire with WirePlumber, as runit user services; the laptop's devices renamed; volume deliberately uncapped.
 
