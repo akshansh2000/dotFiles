@@ -1,0 +1,11 @@
+#!/bin/sh
+# runit check for elogind (2026-12-07, not a package file: survives updates).
+# "Up" = elogind owns org.freedesktop.login1 on the system bus, not merely
+# "the process started". greetd's run waits on this (`sv check elogind`): its
+# greeter PAM session asks D-Bus for login1, and if nobody owns it yet D-Bus
+# starts its own elogind outside runit, which left runit's copy restart-looping
+# "already running" every second (see docs/services.md). NameHasOwner never
+# activates anything, so asking is safe.
+dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+	org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1 2>/dev/null |
+	grep -q 'boolean true'

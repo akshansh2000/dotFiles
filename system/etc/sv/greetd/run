@@ -1,0 +1,11 @@
+#!/bin/sh
+exec 2>&1
+# 2026-12-07: wait for runit's elogind to be on the bus (its check script)
+# before greetd starts. Otherwise the greeter's PAM session reaches D-Bus first,
+# D-Bus launches its own elogind outside runit, and runit's copy restart-loops
+# "already running" every second. After 15 s start anyway (= the old
+# behaviour), so a broken elogind can't keep the greeter away.
+# Package file (greetd): an update puts the stock two lines back - Packages &
+# system files then shows it as differing; reinstall with system/install.sh.
+sv -w 15 check elogind >/dev/null || echo "greetd: elogind not up after 15 s, starting anyway"
+exec greetd

@@ -41,6 +41,7 @@ hint() {   # what makes the new file take effect
 	etc/modprobe.d/*)   echo "  -> rebuild the initramfs (sudo xbps-reconfigure -f linux<ver>), then reboot" ;;
 	etc/rc.local|etc/rc.conf) echo "  -> used from the next boot" ;;
 	etc/xbps.d/*)       echo "  -> used by the next xbps-install -S" ;;
+	etc/sv/*)           echo "  -> used when runit next starts that service: reboot (never restart greetd, elogind, seatd or dbus from inside the session)" ;;
 	usr/local/libexec/control-centre-helper) echo "  -> used by the Control centre's pkexec calls" ;;
 	esac
 }
