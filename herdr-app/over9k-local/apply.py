@@ -22,7 +22,11 @@
 #                handoff.sh would otherwise create ~/.codex again), and never
 #                replace a symlink with a copy (upstream rewrites with mv).
 #   accounts     the status line and Usage cover every Claude config dir: limits
-#                saved per account, and a Usage row for each other account.
+#                saved per account, and a Usage row for each other account (shown
+#                even when the main account is billed by use). An account counts
+#                as billed by use only on evidence (a cloud setting, a Bedrock
+#                model, ANTHROPIC_API_KEY), not "no limits but a cost", which an
+#                idle subscription session also reports.
 #   stale        a Usage limit last read before it reset shows "–" and when it
 #                was read, not 0% (sessions elsewhere, e.g. on the Mac mini,
 #                save no reading here).
@@ -168,6 +172,12 @@ else set -- "$HOME"/.claude/projects/*/*.jsonl "$HOME"/.claude-*/projects/*/*.js
 # limits apart, in usage/<its name without the dot>/claude.json (over9k-usage reads them).
 case "${CLAUDE_CONFIG_DIR:-}" in ""|"$HOME/.claude"|"$HOME/.claude/") ;; *) n=${CLAUDE_CONFIG_DIR%/}; n=${n##*/}; u="$u/${n#.}" ;; esac
 mkdir -p "$u"'''),
+    ("accounts: API only on evidence", "over9k/claude-statusline.sh",
+     """[ -n "$api" ] || ! printf '%s' "$in" | jq -e '.rate_limits == null and (.cost.total_cost_usd // 0) > 0' >/dev/null 2>&1 || api=API\n""",
+     """# over9k-local: billed by use only with an API key: a subscription session idle long
+# enough also has no rate_limits but some cost, and upstream's guess from that saved
+# "API" over the account's real limits (the Mac's idle sessions did, 2026-12-07).
+[ -n "$api" ] || [ -z "${ANTHROPIC_API_KEY:-}" ] || api=API\n"""),
     ("accounts: Usage reads every account", "over9k-usage/main.js",
      '    this.mine = { claude, api, plan, account, codex, agy };',
      '''    // over9k-local: each other Claude config dir (claudek's ~/.claude-krypton): its limits
@@ -186,17 +196,19 @@ mkdir -p "$u"'''),
     if (codex) {
 ''',
      '''      ].filter(Boolean) });
-      // over9k-local: a row for each other account, after this one (Options' Claude switch covers them too),
-      // from this computer's reading and connected computers' of the same account: the newest wins.
-      for (const o of this.mine.others ?? []) {
-        const readings = [o.claude, ...Object.values(this.remote).flatMap((r) => r.others ?? [])
-          .filter((x) => x.name === o.name && (!o.account || !x.account || x.account === o.account)).map((x) => x.claude)].filter((x) => x && sub(x));
-        if (!readings.length) continue;
-        const f = readings.map((x) => x.five_hour).reduce(further, null), w = readings.map((x) => x.seven_day).reduce(further, null);
-        const at = Math.max(0, ...readings.map((x) => x.at ?? 0)) || null;
-        out.push({ key: `claude-${o.name}`, service: "claude", name: `Claude · ${o.name[0].toUpperCase()}${o.name.slice(1)}`, plan: planName(o.plan), limits: [
-          f && limit("5h", f.used_percentage, f.resets_at, at), w && limit("7d", w.used_percentage, w.resets_at, at)].filter(Boolean) });
-      }
+    }
+    // over9k-local: a row for each other account, after this one (Options' Claude switch covers them too),
+    // from this computer's reading and connected computers' of the same account: the newest wins.
+    // Outside the branch above, so they show even when this account is billed by use.
+    for (const o of this.mine.others ?? []) {
+      const sub = (x) => !x.api && !x.bedrock && (x.five_hour || x.seven_day);
+      const readings = [o.claude, ...Object.values(this.remote).flatMap((r) => r.others ?? [])
+        .filter((x) => x.name === o.name && (!o.account || !x.account || x.account === o.account)).map((x) => x.claude)].filter((x) => x && sub(x));
+      if (!readings.length) continue;
+      const f = readings.map((x) => x.five_hour).reduce(further, null), w = readings.map((x) => x.seven_day).reduce(further, null);
+      const at = Math.max(0, ...readings.map((x) => x.at ?? 0)) || null;
+      out.push({ key: `claude-${o.name}`, service: "claude", name: `Claude · ${o.name[0].toUpperCase()}${o.name.slice(1)}`, plan: planName(o.plan), limits: [
+        f && limit("5h", f.used_percentage, f.resets_at, at), w && limit("7d", w.used_percentage, w.resets_at, at)].filter(Boolean) });
     }
     if (codex) {
 '''),
