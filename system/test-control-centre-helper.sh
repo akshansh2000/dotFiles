@@ -30,6 +30,12 @@ if [ -n "$svc" ]; then
 	if [ $rc -eq 0 ] && [ "$out" = "run sv restart /var/service/$svc" ]
 	then pass "helper_accepts_valid: sv-restart $svc"; else fail "helper_accepts_valid: sv-restart $svc (rc=$rc, out=$out)"; fi
 fi
+# backup-now: no value; wakes the backup service's snooze
+if [ -d /var/service/backup ]; then
+	out=$(sh "$H" --dry-run backup-now 2>/dev/null); rc=$?
+	if [ $rc -eq 0 ] && [ "$out" = "run sv alarm /var/service/backup" ]
+	then pass "helper_accepts_valid: backup-now"; else fail "helper_accepts_valid: backup-now (rc=$rc, out=$out)"; fi
+fi
 # status of a never-restart service is fine
 if [ -d /var/service/greetd ]; then
 	out=$(sh "$H" --dry-run sv-status greetd 2>/dev/null); rc=$?
@@ -58,6 +64,8 @@ reject "profile turbo"       power-profile turbo
 reject "profile injection"   power-profile 'quiet; reboot'
 reject "unknown verb"        reboot
 reject "no arguments"
+reject "backup-now extra"    backup-now now
+reject "backup-now injection" backup-now '; reboot'
 reject "restart greetd"      sv-restart greetd
 reject "restart dbus"        sv-restart dbus
 reject "restart elogind"     sv-restart elogind

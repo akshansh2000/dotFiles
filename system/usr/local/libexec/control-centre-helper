@@ -16,6 +16,10 @@
 #                             greetd, dbus, elogind or seatd: the session runs
 #                             on them, restarting one from inside it logs you
 #                             out or takes the desktop down (2026-12-07)
+#   backup-now                `sv alarm /var/service/backup` (no value): wakes
+#                             the backup service's snooze, which starts a run
+#                             at once (ignored while one runs); this never
+#                             runs restic itself (2026-12-08)
 #   --dry-run (first)         print the writes/commands instead (tests)
 # Exit 0 = done, 2 = bad input (nothing done), 1 = a write or sv failed.
 # Staged copy: ~/.config/system/usr/local/libexec/; install with system/install.sh.
@@ -35,7 +39,7 @@ SV_NEVER="greetd dbus elogind seatd"
 
 usage() {
 	echo "$me: $1" >&2
-	echo "usage: $me [--dry-run] charge-limit 60-100 | power-profile <$(cat "$CHOICES" 2>/dev/null)> | sv-status <service> | sv-restart <service>" >&2
+	echo "usage: $me [--dry-run] charge-limit 60-100 | power-profile <$(cat "$CHOICES" 2>/dev/null)> | sv-status <service> | sv-restart <service> | backup-now" >&2
 	exit 2
 }
 
@@ -44,7 +48,10 @@ if [ "${1-}" = --dry-run ]; then
 	dry=yes
 	shift
 fi
-[ $# -eq 2 ] || usage "expected an action and exactly one value"
+case ${1-} in
+backup-now) [ $# -eq 1 ] || usage "backup-now takes no value" ;;
+*) [ $# -eq 2 ] || usage "expected an action and exactly one value" ;;
+esac
 
 write() {   # value path
 	if [ $dry = yes ]; then
@@ -83,6 +90,10 @@ sv-restart)
 		[ "$n" = "$2" ] && usage "won't restart $2: the session depends on it (restart it from a tty)"
 	done
 	run sv restart "$SERVICES/$2"
+	;;
+backup-now)
+	[ -d "$SERVICES/backup" ] || usage "the backup service isn't enabled ($SERVICES/backup is missing)"
+	run sv alarm "$SERVICES/backup"
 	;;
 charge-limit)
 	case $2 in
