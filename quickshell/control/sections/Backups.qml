@@ -352,7 +352,7 @@ Flickable {
 				visible: !!bk.info && !bk.busy && ["failed", "skipped", "interrupted"].includes(bk.bstate)
 				color: bk.stateColor(bk.bstate)
 				text: bk.bstate === "interrupted"
-					? "The run that started " + bk.ago("started") + " stopped without finishing (nothing holds the lock), in phase " + (bk.s.phase || "?") + ". The next one is due " + bk.clock(bk.s.next_run) + "."
+					? "The run that started " + bk.ago("started") + " stopped without finishing (nothing holds the lock), in phase " + (bk.s.phase || "?") + ". The next one is due " + bk.clock(bk.info.next_run) + "."
 					: (bk.bstate === "skipped" ? "Skipped: " : "Failed: ") + (bk.s.error || "no error text") + "  ·  retries ≈ " + bk.clock(bk.retryAt) + " (or now, with Back up now)"
 			}
 			Line {
@@ -494,7 +494,7 @@ Flickable {
 			}
 			Stat {
 				label: bk.retrying ? "Retry" : "Next run"
-				value: bk.retrying ? "≈ " + bk.clock(bk.retryAt) : bk.clock(bk.s.next_run)
+				value: bk.retrying ? "≈ " + bk.clock(bk.retryAt) : bk.clock(bk.info ? bk.info.next_run : "")
 				sub: bk.retrying ? (bk.retryIn > 0 ? "in about " + bk.dur(bk.retryIn) : "due now")
 					: bk.ages.next_in_s === undefined ? "" : bk.ages.next_in_s > 0 ? "in " + bk.dur(bk.ages.next_in_s) : "due (runs on wake)"
 			}

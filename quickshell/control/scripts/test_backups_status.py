@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
 
     def build(self, now=None):
         return bs.build(self.status, self.lock, self.env, self.log, now=now,
-                        locks_path=self.locks, ts_json=TS, procs={"snooze"})
+                        locks_path=self.locks, ts_json=TS, procs={"snooze"}, next_live="")
 
 
 class TestState(Base):
@@ -159,6 +159,34 @@ class TestParts(Base):
         r = bs.build(self.status, self.lock, self.env, self.log, now=now, locks_path=self.locks,
                      ts_json=TS, procs=set(), prune_path=p)
         self.assertEqual(r["ages"]["last_prune_file_s"], 3600)
+
+    def test_next_run_live_wins_over_stale_file(self):
+        now = bs.parse_time("2026-12-08T14:00:00+05:30")
+        self.write_status(result="ok", next_run="2026-12-08T16:00:00+05:30")
+        r = bs.build(self.status, self.lock, self.env, self.log, now=now, locks_path=self.locks,
+                     ts_json=TS, procs=set(), next_live="2026-12-08T15:00:00+05:30")
+        self.assertEqual((r["next_run"], r["ages"]["next_in_s"]), ("2026-12-08T15:00:00+05:30", 3600))
+        r = self.build(now)   # no live answer: the file's value
+        self.assertEqual((r["next_run"], r["ages"]["next_in_s"]), ("2026-12-08T16:00:00+05:30", 7200))
+
+    def test_snooze_options(self):
+        argv = ["snooze", "-H15", "-s", "1d", "-t", "/var/lib/backup/last-ok", "/usr/local/libexec/backup/backup", "run"]
+        self.assertEqual(bs.snooze_options(argv), ["-H15", "-s", "1d", "-t", "/var/lib/backup/last-ok"])
+        self.assertEqual(bs.snooze_options(["snooze", "-v", "-H", "3", "cmd"]), ["-v", "-H", "3"])
+        self.assertIsNone(bs.snooze_options(["snooze", "-H15"]))       # no command
+        self.assertIsNone(bs.snooze_options(["snooze", "-t"]))         # value missing
+
+    def test_next_slot_parses_snooze_n(self):
+        class P:
+            stdout = "2026-12-08T15:00:00+0530 Tue  0d  0h 16m 31s \n2026-12-09T15:00:00+0530 Wed\n"
+        calls = []
+        def run(cmd, **kw):
+            calls.append(cmd)
+            return P()
+        argv = ["snooze", "-H15", "-s", "1d", "x/backup", "run"]
+        self.assertEqual(bs.next_slot(argv, run), "2026-12-08T15:00:00+05:30")
+        self.assertEqual(calls[0], ["snooze", "-n", "-H15", "-s", "1d"])
+        self.assertEqual(bs.next_slot(None, run), "")
 
     def test_waiting(self):
         self.assertTrue(self.build()["waiting"])

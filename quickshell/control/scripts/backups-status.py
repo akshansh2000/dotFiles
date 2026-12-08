@@ -9,7 +9,7 @@ step. This adds what that file can't know about itself:
   state        result, except "interrupted" when the file says running but
                nothing holds /run/backup.lock (the run was killed)
   lock_pid     who holds the lock: found in /proc/locks, NEVER by taking the
-               lock (even a quick test lock could collide with the 16:00 start,
+               lock (even a quick test lock could collide with the scheduled start,
                and the backup would skip, thinking a run was going)
   quiet_s      during a run, seconds since `updated` last moved; the QML calls
                it stalled past 5 min in phase backup, 30 min in settle
@@ -21,6 +21,10 @@ step. This adds what that file can't know about itself:
   ages.last_prune_file_s  seconds since /var/lib/backup/last-prune changed
                (touched only by a SUCCESSFUL prune; a run prunes when it's
                missing or 6.5+ days old), absent while the file is missing
+  next_run     the real next slot: `snooze -n` with the running snooze's
+               own options (status.json's next_run is only rewritten after a
+               good run, so it goes stale when the schedule changes or a run
+               fails); falls back to the file's value
   waiting      snooze runs (the service is waiting for its next slot)
   runs         the log's last lines, newest first: one per run
 
@@ -132,6 +136,58 @@ def comms():
     return names
 
 
+# snooze options that take a value (snooze 0.6: -nv are flags)
+_SNOOZE_VALUE = set("tTRJsdmwDWHMS")
+
+
+def snooze_options(argv):
+    """snooze's argv -> its options, without the command (or None)."""
+    out, i = [], 1
+    while i < len(argv):
+        a = argv[i]
+        if not a.startswith("-") or len(a) < 2:
+            break
+        if a[1] in _SNOOZE_VALUE and len(a) == 2:
+            if i + 1 >= len(argv):
+                return None
+            out += [a, argv[i + 1]]
+            i += 2
+        else:
+            out.append(a)
+            i += 1
+    return out if i < len(argv) else None
+
+
+def backup_snooze_argv():
+    """argv of the snooze that runs the backup, or None."""
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/cmdline", "rb") as f:
+                argv = [x.decode(errors="replace") for x in f.read().split(b"\0") if x]
+        except OSError:
+            continue
+        if argv and os.path.basename(argv[0]) == "snooze" and any(a.endswith("/backup") for a in argv):
+            return argv
+    return None
+
+
+def next_slot(argv, run=subprocess.run):
+    """`snooze -n OPTIONS` -> the first slot as ISO-8601 (+05:30), or ""."""
+    opts = snooze_options(argv or [])
+    if opts is None:
+        return ""
+    try:
+        p = run(["snooze", "-n"] + [o for o in opts if o != "-n"], capture_output=True, text=True, timeout=4)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    first = (p.stdout or "").split()
+    if not first:
+        return ""
+    return re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", first[0])
+
+
 def log_runs(path, n=8):
     """svlogd -tt lines (UTC) -> [{time (epoch), text}], newest first."""
     try:
@@ -152,7 +208,7 @@ def log_runs(path, n=8):
 
 
 def build(status_path, lock_path, env_path, log_path, now=None, locks_path="/proc/locks",
-          ts_json=None, procs=None, prune_path=PRUNE):
+          ts_json=None, procs=None, prune_path=PRUNE, next_live=None):
     now = time.time() if now is None else now
     out = {"now": now, "status": None, "error": "", "state": "never", "lock_pid": None,
            "quiet_s": None, "ages": {}, "mac": {}, "waiting": None, "runs": []}
@@ -180,9 +236,13 @@ def build(status_path, lock_path, env_path, log_path, now=None, locks_path="/pro
             t = parse_time(st.get(key))
             if t is not None:
                 out["ages"][key + "_s"] = round(now - t)
-        t = parse_time(st.get("next_run"))
-        if t is not None:
-            out["ages"]["next_in_s"] = round(t - now)
+    if next_live is None:
+        next_live = next_slot(backup_snooze_argv())
+    out["next_run"] = next_live or (st or {}).get("next_run") or ""
+    t = parse_time(out["next_run"])
+    if t is not None:
+        out["ages"]["next_in_s"] = round(t - now)
+    if st is not None:
         if (result == "running" or pid) and "updated_s" in out["ages"]:
             out["quiet_s"] = out["ages"]["updated_s"]
 
