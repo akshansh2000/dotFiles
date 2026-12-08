@@ -27,6 +27,14 @@ paths:
   mac:
     - path: backup/mac/
       note: backup-mac + icloud-state, deployed to the Mac mini's ~/.local/bin
+checks:
+  - enabled: backup
+  - proc: snooze
+  - pkg: restic
+  - pkg: snooze
+  - path: /var/lib/backup/status.json
+  - fresh: /var/lib/backup/last-ok 48h
+  - fresh: /var/lib/backup/last-prune 8d
 ---
 A daily restic backup of the laptop, written over Tailscale SSH straight into the Mac mini's iCloud Drive. Encrypted, deduplicated, and run as root by a runit service.
 
