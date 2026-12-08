@@ -42,12 +42,13 @@ now() { date --iso-8601=seconds; }
 r() { restic -o sftp.args="$BACKUP_SFTP_ARGS" "$@"; }
 
 # --- the Mac (Tailscale SSH returns exit 0 for everything: check .ok) ---
-mac() {   # mac VERB [ARGS] : prints the helper's JSON, fails unless .ok
+mac_io() {   # mac_io VERB [ARGS] : prints the helper's JSON, fails unless .ok; stdin goes to the helper
 	local out
-	out=$(ssh $BACKUP_SFTP_ARGS -o BatchMode=yes -o ConnectTimeout=10 "$MAC" "$MAC_HELPER $*" 2>>"$ERRLOG" </dev/null)
+	out=$(ssh $BACKUP_SFTP_ARGS -o BatchMode=yes -o ConnectTimeout=10 "$MAC" "$MAC_HELPER $*" 2>>"$ERRLOG")
 	printf '%s\n' "$out"
 	printf '%s' "$out" | jq -e '.ok == true' >/dev/null 2>&1
 }
+mac() { mac_io "$@" </dev/null; }
 
 # --- failure handling ---
 retry_wait() {   # sleep RETRY_WAIT; SIGALRM ends it early
@@ -214,6 +215,56 @@ cmd_run() {
 	log "ok: $(printf '%s' "$summary" | jq -r '"\(.snapshot_id[0:8]) +\(.data_added) bytes"')"
 }
 
+# --- restore: iCloud keeps the packs (data/) cloud-only, and a process started
+# over ssh cannot make Apple's client download one (it just reads 0 bytes), so
+# restic restore alone would fail. Work out which packs hold PATH, have the Mac
+# download exactly those (brctl download), then restore. Metadata (index,
+# snapshots, trees) is local on the Mac after prefetch and in our cache.
+die() { log "$1"; exit 1; }
+content_blobs() {   # content_blobs TREE-ID : data blob ids of every file below that tree
+	local kind id
+	r cat blob "$1" 2>>"$ERRLOG" | jq -r '.nodes[] | if .type == "file" then "f " + ((.content // [])[])
+		elif .type == "dir" then "d " + .subtree else empty end' |
+	while read -r kind id; do
+		if [ "$kind" = f ]; then echo "$id"; else content_blobs "$id"; fi
+	done
+}
+cmd_restore() {   # restore SNAP PATH TARGET
+	[ $# -eq 3 ] || { echo "usage: backup restore SNAP PATH TARGET" >&2; exit 2; }
+	local path=${2%/} target=$3 id parent name node blobs packs missing
+	[ "${path#/}" != "$path" ] || die "PATH must be absolute: $path"
+	if [ "${BACKUP_NO_MAC:-0}" != 1 ]; then
+		mac prefetch >/dev/null || die "Mac could not download the repository metadata: $(last_err)"
+	fi
+	id=$(r snapshots --json "$1" 2>>"$ERRLOG" | jq -r '.[0].id // empty')
+	[ -n "$id" ] || die "no snapshot $1: $(last_err)"
+	parent=${path%/*}; name=${path##*/}
+	node=$(r cat tree "$id:${parent:-/}" 2>>"$ERRLOG" | jq -c --arg n "$name" '.nodes[] | select(.name == $n)')
+	[ -n "$node" ] || die "not in the snapshot ${id:0:8}: $path"
+	case $(printf '%s' "$node" | jq -r .type) in
+	file) blobs=$(printf '%s' "$node" | jq -r '(.content // [])[]') ;;
+	dir)  blobs=$(content_blobs "$(printf '%s' "$node" | jq -r .subtree)") ;;
+	*)    blobs= ;;
+	esac
+	blobs=$(printf '%s\n' "$blobs" | grep . | sort -u)
+	# blob -> pack from the index files (a few small files, cached locally)
+	packs=$(for i in $(r list index 2>>"$ERRLOG"); do r cat index "$i" 2>>"$ERRLOG"; done |
+		jq -r '.packs[] | .id as $p | .blobs[] | select(.type == "data") | "\(.id) \($p)"' |
+		awk 'NR == FNR { w[$1] = 1; next } ($1 in w) && !seen[$1]++ { print }' <(printf '%s\n' "$blobs") -)
+	missing=$(( $(printf '%s\n' "$blobs" | grep -c .) - $(printf '%s\n' "$packs" | grep -c .) ))
+	[ "$missing" -eq 0 ] || die "$missing blob(s) of $path are not in the index"
+	packs=$(printf '%s\n' "$packs" | awk 'NF { print $2 }' | sort -u)
+	log "$path: $(printf '%s\n' "$blobs" | grep -c .) blobs in $(printf '%s\n' "$packs" | grep -c .) pack(s)"
+	if [ -n "$packs" ]; then
+		if [ "${BACKUP_NO_MAC:-0}" = 1 ]; then printf 'pack %s\n' $packs
+		else
+			printf '%s\n' $packs | mac_io fetch >/dev/null || die "Mac could not download the packs: $(last_err)"
+		fi
+	fi
+	r restore "$id" --include "$path" --target "$target" >&2 2>>"$ERRLOG" || die "restic restore failed: $(last_err)"
+	log "restored $path from ${id:0:8} into $target$path"
+}
+
 cmd_snapshot_test() {   # stage-B check, used by system/test-backup-snapshot.sh
 	exec 9>"$LOCK"; flock -n 9 || { log "a run is in progress"; exit 1; }
 	make_snapshot || { log "snapshot failed: $(last_err)"; exit 1; }
@@ -229,6 +280,7 @@ case ${1:-} in
 run)      cmd_run ;;
 __ns)     shift; cmd_ns "$@" ;;
 snapshot-test) cmd_snapshot_test ;;
+restore)  shift; cmd_restore "$@" ;;
 dry-run)
 	exec 9>"$LOCK"; flock -n 9 || { log "a run is in progress"; exit 1; }
 	make_snapshot || { log "snapshot failed: $(last_err)"; exit 1; }

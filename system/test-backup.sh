@@ -124,5 +124,31 @@ check stale_running sh -c "[ \"\$(jq -r .result '$BACKUP_STATUS')\" = ok ] && [ 
 "$S" init
 check init_keeps_history sh -c "[ \"\$(jq '.snapshots|length' '$BACKUP_STATUS')\" -ge 1 ] && [ \"\$(jq -r .last_ok '$BACKUP_STATUS')\" != null ]"
 
+# restore_packs: restore names exactly the packs holding the requested data
+# (BACKUP_NO_MAC prints them as "pack ID" instead of asking the Mac to fetch
+# them) and the data comes back identical; for one file and for a folder with
+# a subfolder. Expected packs come from the index, not from the helper's code.
+mkdir -p "$T/data/sub/deep"; echo deep > "$T/data/sub/deep/x.txt"; head -c 20M /dev/urandom > "$T/data/sub/blob.bin"
+"$B" run >/dev/null 2>&1
+R() { restic -r "$T/repo" --password-file "$T/password" "$@"; }
+sid=$(R snapshots latest --json | jq -r '.[0].id')
+packmap=$(for i in $(R list index); do R cat index "$i"; done | jq -r '.packs[] | .id as $p | .blobs[] | "\(.id) \($p)"')
+packs_of() { awk 'NR == FNR { w[$1] = 1; next } ($1 in w) { print $2 }' - <(printf '%s\n' "$packmap") | sort -u; }
+want_file=$(R cat tree "$sid:$T/data" | jq -r '.nodes[] | select(.name == "keep.txt") | .content[]' | packs_of)
+want_dir=$({ R cat tree "$sid:$T/data/sub" | jq -r '.nodes[] | select(.type == "file") | .content[]'
+	R cat tree "$sid:$T/data/sub/deep" | jq -r '.nodes[].content[]'; } | packs_of)
+"$B" restore latest "$T/data/keep.txt" "$T/r1" >"$T/out1" 2>"$T/err1"; rc1=$?
+"$B" restore latest "$T/data/sub" "$T/r2" >"$T/out2" 2>"$T/err2"; rc2=$?
+got_file=$(sed -n 's/^pack //p' "$T/out1" | sort -u); got_dir=$(sed -n 's/^pack //p' "$T/out2" | sort -u)
+if [ $rc1 -eq 0 ] && [ $rc2 -eq 0 ] && [ -n "$want_file" ] && [ "$want_file" != "$want_dir" ] &&
+	[ "$got_file" = "$want_file" ] && [ "$got_dir" = "$want_dir" ] &&
+	cmp -s "$T/data/keep.txt" "$T/r1$T/data/keep.txt" && diff -r "$T/data/sub" "$T/r2$T/data/sub" >/dev/null
+then pass restore_packs
+else fail restore_packs "rc=$rc1/$rc2 want=$(echo $want_file | cut -c1-8)/$(echo "$want_dir" | wc -l) got=$(echo $got_file | cut -c1-8)/$(echo "$got_dir" | grep -c .) err=$(tail -1 "$T/err1")"; fi
+
+# restore_missing: a path that is not in the snapshot fails and fetches nothing
+"$B" restore latest "$T/data/nope" "$T/r3" >"$T/out3" 2>"$T/err3"; rc=$?
+if [ $rc -ne 0 ] && ! grep -q '^pack ' "$T/out3" && grep -qi 'not in the snapshot' "$T/err3"; then pass restore_missing; else fail restore_missing "rc=$rc"; fi
+
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 [ $fails -eq 0 ]
