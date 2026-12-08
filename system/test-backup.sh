@@ -33,7 +33,7 @@ BACKUP_KEEP='--keep-daily 7'
 BACKUP_SCHEDULE='-H16'
 EOF
 export BACKUP_ENV="$T/env" BACKUP_STATUS="$T/status.json" BACKUP_LOCK="$T/lock" \
-	BACKUP_LASTOK="$T/last-ok" BACKUP_POWER_DIR="$T/power" \
+	BACKUP_LASTOK="$T/last-ok" BACKUP_LASTPRUNE="$T/last-prune" BACKUP_POWER_DIR="$T/power" \
 	BACKUP_NO_SNAPSHOT=1 BACKUP_NO_MAC=1 BACKUP_RETRY_WAIT=1 BACKUP_BUSY_WAIT=0
 restic -r "$T/repo" --password-file "$T/password" init -q >/dev/null 2>&1 || { echo "cannot init test repo"; exit 1; }
 st() { jq -r "$1" "$BACKUP_STATUS" 2>/dev/null; }
@@ -162,18 +162,37 @@ BACKUP_FORCE_WEEKLY=1 "$B" run >"$T/out" 2>&1; rc=$?
 if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && [ "$(st .last_prune.result)" = ok ] && [ "$(st .last_integrity_check.result)" = ok ]
 then pass prune_cloud_only; else fail prune_cloud_only "rc=$rc result=$(st .result) prune=$(st .last_prune | tr -d "\n ") $(tail -2 "$T/out" | tr '\n' ' ')"; fi
 
-# prune_failure_not_fatal: a failed weekly prune comes after the snapshot is
-# saved: the run stays ok and touches last-ok (no hourly re-backup), and the
-# failure is kept in .last_prune
+age_days() { echo $(( ($(date +%s) - $(stat -c %Y "$1")) / 86400 )); }
+
+# prune_not_due: the prune above succeeded, so a normal run within the week
+# leaves it alone, and keeps .last_prune
+at=$(st .last_prune.at); sleep 1.1
+"$B" run >/dev/null 2>&1
+if [ "$(st .result)" = ok ] && [ -n "$at" ] && [ "$at" != null ] && [ "$(st .last_prune.at)" = "$at" ]
+then pass prune_not_due; else fail prune_not_due "before=$at after=$(st .last_prune.at)"; fi
+
+# prune_failure_not_fatal: a prune that is due (last success 8 days ago, no
+# forcing) and fails comes after the snapshot is saved: the run stays ok and
+# touches last-ok (no hourly re-backup), the failure is kept in .last_prune,
+# and last-prune keeps its old date so the next run tries again
 sed 's/^BACKUP_KEEP=.*/BACKUP_KEEP=--keep-bogus/' "$T/env" > "$T/env-badkeep"
-rm -f "$BACKUP_LASTOK"
-BACKUP_ENV="$T/env-badkeep" BACKUP_FORCE_WEEKLY=1 "$B" run >"$T/out" 2>&1; rc=$?
-if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && [ -e "$BACKUP_LASTOK" ] && [ "$(st .last_prune.result)" = failed ] && [ -n "$(st .last_prune.error)" ]
+rm -f "$BACKUP_LASTOK"; touch -d '8 days ago' "$BACKUP_LASTPRUNE"
+BACKUP_ENV="$T/env-badkeep" "$B" run >"$T/out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && [ -e "$BACKUP_LASTOK" ] && [ "$(st .last_prune.result)" = failed ] &&
+	[ -n "$(st .last_prune.error)" ] && [ "$(age_days "$BACKUP_LASTPRUNE")" -ge 7 ]
 then pass prune_failure_not_fatal; else fail prune_failure_not_fatal "rc=$rc result=$(st .result) prune=$(st .last_prune | tr -d "\n ")"; fi
 
-# prune_kept: a normal (non-weekly) run keeps .last_prune from the last weekly one
+# prune_retries: the next normal run prunes again (still due) and, now that it
+# works, records ok and moves last-prune to now
 "$B" run >/dev/null 2>&1
-check prune_kept sh -c "[ \"\$(jq -r .last_prune.result '$BACKUP_STATUS')\" = failed ]"
+if [ "$(st .last_prune.result)" = ok ] && [ "$(age_days "$BACKUP_LASTPRUNE")" -eq 0 ] && [ "$(st .last_integrity_check.result)" = ok ]
+then pass prune_retries; else fail prune_retries "prune=$(st .last_prune | tr -d "\n ")"; fi
+
+# prune_first_run: no last-prune at all (a fresh install) means due
+rm -f "$BACKUP_LASTPRUNE"; at=$(st .last_prune.at); sleep 1.1
+"$B" run >/dev/null 2>&1
+if [ "$(st .last_prune.at)" != "$at" ] && [ -e "$BACKUP_LASTPRUNE" ]
+then pass prune_first_run; else fail prune_first_run "at=$(st .last_prune.at)"; fi
 
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 [ $fails -eq 0 ]

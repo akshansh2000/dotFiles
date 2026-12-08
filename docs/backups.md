@@ -41,7 +41,7 @@ A daily restic backup of the laptop, written over Tailscale SSH straight into th
 - a read-only btrfs snapshot of / is bind-mounted in a private namespace: every file as of one instant
 - skipped on battery under 30 %; fails if the Mac has under 10 GB free or the clock says before 2026
 - waits for iCloud to upload, then evicts the packs from the Mac's disk
-- Sundays: forget, prune, `restic check`; a failure retries after 1 h
+- weekly, once the last good prune is 6.5+ days old: forget, prune, `restic check`; a failed prune retries the next day, and a failed backup after 1 h
 ```sh
 sudo sv alarm backup
 ```

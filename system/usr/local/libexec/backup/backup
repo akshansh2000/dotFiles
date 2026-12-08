@@ -19,7 +19,7 @@
 # it). A run in progress holds $BACKUP_LOCK (default /run/backup.lock).
 #
 # Test hooks (system/test-backup.sh): BACKUP_ENV BACKUP_STATUS BACKUP_LOCK
-# BACKUP_LASTOK BACKUP_POWER_DIR BACKUP_NO_SNAPSHOT BACKUP_NO_MAC
+# BACKUP_LASTOK BACKUP_LASTPRUNE BACKUP_POWER_DIR BACKUP_NO_SNAPSHOT BACKUP_NO_MAC
 # BACKUP_RETRY_WAIT BACKUP_BUSY_WAIT.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -28,6 +28,7 @@ STATUS="$HERE/backup-status"
 export BACKUP_STATUS=${BACKUP_STATUS:-/var/lib/backup/status.json}
 LOCK=${BACKUP_LOCK:-/run/backup.lock}
 LASTOK=${BACKUP_LASTOK:-/var/lib/backup/last-ok}
+LASTPRUNE=${BACKUP_LASTPRUNE:-/var/lib/backup/last-prune}
 POWER=${BACKUP_POWER_DIR:-/sys/class/power_supply}
 RETRY_WAIT=${BACKUP_RETRY_WAIT:-3600}
 BUSY_WAIT=${BACKUP_BUSY_WAIT:-300}
@@ -137,6 +138,15 @@ progress_filter() {
 	done
 }
 
+# Weekly maintenance (forget/prune + restic check) is due when the last
+# successful prune is over 6.5 days old, or there never was one. Not a weekday:
+# a laptop that is off on that day would never prune. 6.5, not 7: daily runs
+# start at 16:00 give or take seconds, and a strict 7 would slip a day a week.
+prune_due() {
+	[ -e "$LASTPRUNE" ] || return 0
+	[ $(( $(date +%s) - $(stat -c %Y "$LASTPRUNE") )) -ge $(( 13 * 43200 )) ]
+}
+
 backup_paths() {   # restic backup of BACKUP_PATHS; JSON lines on stdout
 	# shellcheck disable=SC2086
 	in_snapshot restic -o sftp.args="$BACKUP_SFTP_ARGS" backup --json --exclude-caches --exclude-file "$BACKUP_EXCLUDES" \
@@ -178,10 +188,11 @@ cmd_run() {
 		files_new:="$(printf '%s' "$summary" | jq '.files_new // 0')" \
 		files_changed:="$(printf '%s' "$summary" | jq '.files_changed // 0')"
 
-	if [ "$(date +%u)" = 7 ] || [ "${BACKUP_FORCE_WEEKLY:-0}" = 1 ]; then
+	if prune_due || [ "${BACKUP_FORCE_WEEKLY:-0}" = 1 ]; then
 		# Weekly maintenance comes after the snapshot is saved, so a failure here
 		# is recorded in .last_prune and the run still counts as ok (failing it
-		# would skip last-ok and re-run the whole backup every hour).
+		# would skip last-ok and re-run the whole backup every hour). Only a
+		# success moves last-prune, so a failed prune is retried by the next run.
 		# The data packs are cloud-only on the Mac and unreadable over sftp:
 		# --max-unused unlimited stops repacking for unused space, but small or
 		# partly used packs are still repacked (= read) unless
@@ -190,6 +201,7 @@ cmd_run() {
 		"$STATUS" set phase=forget
 		# shellcheck disable=SC2086
 		if r forget --prune --max-unused unlimited --repack-cacheable-only $BACKUP_KEEP >/dev/null 2>>"$ERRLOG"; then
+			touch "$LASTPRUNE"
 			"$STATUS" set last_prune:="$(jq -nc --arg at "$(now)" '{at: $at, result: "ok"}')"
 		else
 			log "weekly prune failed: $(last_err)"
