@@ -383,7 +383,7 @@ Flickable {
 
 			Command {
 				text: "from each doc's checks:   sv: NAME = sv status ~/.local/sv/NAME   ·   path: P = test -e P\n"
-					+ "proc: NAME = a process named NAME runs   ·   enabled: NAME = test -e /var/service/NAME   ·   pkg: NAME = xbps-query NAME"
+					+ "proc: NAME = a process named NAME runs   ·   enabled: NAME = test -e /var/service/NAME   ·   pkg: NAME = xbps-query NAME   ·   fresh: PATH AGE = PATH modified less than AGE (30m, 48h, 7d) ago"
 			}
 		}
 	}

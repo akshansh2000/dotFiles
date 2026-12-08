@@ -209,6 +209,7 @@ checks:                      # optional, for the Overview health panel (§7, ide
                              #   their supervise/ is root's, sv can't tell)
   - enabled: iwd             # /var/service/NAME exists
   - pkg: libspa-bluetooth    # installed (xbps-query)
+  - fresh: /var/lib/backup/last-ok 48h   # modified less than AGE ago (N m|h|d)
 ---
 Markdown body...
 ```

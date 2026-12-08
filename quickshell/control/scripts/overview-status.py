@@ -19,6 +19,10 @@ the rolled-up health checks, as JSON for sections/Overview.qml.
                     root's, so `sv status` can't tell (2026-12-07)
         enabled: NAME  system service NAME is enabled (/var/service/NAME)
         pkg: NAME   package NAME is installed (`xbps-query NAME`)
+        fresh: P AGE  P was modified less than AGE ago (AGE = N[mhd]; P by
+                    the same rules as path:). For "a job last succeeded
+                    recently": the backup touches /var/lib/backup/last-ok
+                    on every good run (2026-12-08)
       A check type this script doesn't know is reported as state "unknown",
       never an error, so a new kind in one doc can't break the panel.
 
@@ -176,6 +180,36 @@ def check_pkg(name):
     return "fail", "not installed", command
 
 
+_AGE = re.compile(r"([0-9]+)([mhd])")
+_UNIT = {"m": 60, "h": 3600, "d": 86400}
+
+
+def check_fresh(value, root, now=None):
+    parts = (value or "").split()
+    command = "stat -c %y " + (tilde(full_path(parts[0], root)) if parts else "''")
+    if len(parts) != 2 or not _AGE.fullmatch(parts[1]):
+        return "fail", f"expected 'PATH AGE' (AGE like 30m, 48h, 7d), got '{value}'", command
+    full = full_path(parts[0], root)
+    m = _AGE.fullmatch(parts[1])
+    limit = int(m.group(1)) * _UNIT[m.group(2)]
+    try:
+        mtime = os.stat(full).st_mtime
+    except FileNotFoundError:
+        return "fail", f"missing: {tilde(full)}", command
+    except OSError as e:
+        return "unknown", f"can't stat {tilde(full)}: {e.strerror}", command
+    age = (time.time() if now is None else now) - mtime
+    when = time.strftime("%d %b %H:%M", time.localtime(mtime))
+    # In the future = the clock is (or was) wrong, e.g. the RTC reset to 2023
+    # after the battery ran flat in suspend: never call that fresh. 5 min of
+    # slack for clock adjustments.
+    if age < -300:
+        return "fail", f"modified in the future ({when}, {human_seconds(-age)} ahead): is the clock wrong?", command
+    if age <= limit:
+        return "ok", f"{human_seconds(max(age, 0))} old (limit {parts[1]}), {when}", command
+    return "fail", f"stale: {human_seconds(age)} old, limit {parts[1]} (last {when})", command
+
+
 def run_check(item, root, sv_dir, service_dir="/var/service", procs=None):
     kind, value = str(item.get("type", "")), str(item.get("value", ""))
     try:
@@ -189,6 +223,8 @@ def run_check(item, root, sv_dir, service_dir="/var/service", procs=None):
             state, detail, command = check_enabled(value, service_dir)
         elif kind == "pkg":
             state, detail, command = check_pkg(value)
+        elif kind == "fresh":
+            state, detail, command = check_fresh(value, root)
         else:
             state, detail, command = "unknown", f"unknown check type '{kind}'", ""
     except Exception as e:  # one odd check must not sink the others

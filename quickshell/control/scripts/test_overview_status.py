@@ -140,6 +140,34 @@ class Checks(unittest.TestCase):
         for bad in ("", "a b", "-x", "x;y"):
             self.assertEqual(ov.check_pkg(bad)[0], "fail", bad)
 
+    def test_fresh(self):
+        f = os.path.join(self.tmp, "last-ok")
+        open(f, "w").close()
+        now = time.time()
+        os.utime(f, (now - 3600, now - 3600))
+        state, detail, cmd = ov.check_fresh(f + " 48h", self.root, now)
+        self.assertEqual(state, "ok")
+        self.assertIn("(limit 48h)", detail)
+        self.assertEqual(cmd, "stat -c %y " + ov.tilde(f))
+        os.utime(f, (now - 3 * 86400, now - 3 * 86400))
+        state, detail, _ = ov.check_fresh(f + " 48h", self.root, now)
+        self.assertEqual(state, "fail")
+        self.assertTrue(detail.startswith("stale: "), detail)
+        self.assertEqual(ov.check_fresh(f + " 4d", self.root, now)[0], "ok")
+        self.assertEqual(ov.check_fresh(f + " 30m", self.root, now)[0], "fail")
+        self.assertTrue(ov.check_fresh("nope 1d", self.root, now)[1].startswith("missing: "))
+        for bad in ("", f, f + " 48", f + " 2w", f + " 1h extra", f + " -1h"):
+            self.assertEqual(ov.check_fresh(bad, self.root, now)[0], "fail", bad)
+        # an mtime in the future (RTC reset to 2023 -> now is behind) is a problem
+        os.utime(f, (now + 86400, now + 86400))
+        state, detail, _ = ov.check_fresh(f + " 48h", self.root, now)
+        self.assertEqual(state, "fail")
+        self.assertIn("in the future", detail)
+        os.utime(f, (now + 60, now + 60))   # a little skew is fine
+        self.assertEqual(ov.check_fresh(f + " 48h", self.root, now)[0], "ok")
+        # relative paths resolve under the root, like path:
+        self.assertEqual(self.run_one("fresh", "docs 1d")["state"], "ok")
+
     def test_unknown_type_is_reported_not_raised(self):
         r = self.run_one("cmd", "true")
         self.assertEqual((r["state"], r["detail"]), ("unknown", "unknown check type 'cmd'"))
