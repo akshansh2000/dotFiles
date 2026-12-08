@@ -12,14 +12,14 @@ paths:
       note: tests on a throwaway local repo, no root; test-backup-snapshot.sh needs sudo
   config:
     - path: system/etc/backup/env
-      note: repository, paths, schedule (-H16), retention; installed to /etc/backup/env
+      note: repository, paths, schedule (-H15), retention; installed to /etc/backup/env
     - path: system/etc/backup/excludes
       note: caches, node_modules, trash, toolchain downloads
     - path: /etc/backup/password
       note: root-only, never in the repo; a copy is in Bitwarden
   services:
     - path: system/etc/sv/backup/
-      note: snooze -H16 -s 1d -t /var/lib/backup/last-ok; installed to /etc/sv/backup/
+      note: snooze -H15 -s 1d -t /var/lib/backup/last-ok; installed to /etc/sv/backup/
   logs:
     - /var/log/backup/current
     - path: /var/lib/backup/status.json
@@ -41,7 +41,7 @@ A daily restic backup of the laptop, written over Tailscale SSH straight into th
 ## At a glance
 - What: /home/akshansh (all of it), /etc, /root, /usr/local, iwd, bluetooth and tailscale state
 - Where: iCloud Drive/Backups/void-laptop, via the Mac mini
-- When: 16:00 daily; a missed slot runs on wake
+- When: 15:00 daily; a missed slot runs on wake
 - Keeps: 7 daily, 4 weekly, 12 monthly
 - Size: about 7 GB in iCloud for 20 GB of files
 

@@ -141,7 +141,7 @@ progress_filter() {
 # Weekly maintenance (forget/prune + restic check) is due when the last
 # successful prune is over 6.5 days old, or there never was one. Not a weekday:
 # a laptop that is off on that day would never prune. 6.5, not 7: daily runs
-# start at 16:00 give or take seconds, and a strict 7 would slip a day a week.
+# start at 15:00 give or take seconds, and a strict 7 would slip a day a week.
 prune_due() {
 	[ -e "$LASTPRUNE" ] || return 0
 	[ $(( $(date +%s) - $(stat -c %Y "$LASTPRUNE") )) -ge $(( 13 * 43200 )) ]
@@ -221,7 +221,7 @@ cmd_run() {
 	touch "$LASTOK"
 	"$STATUS" set result=ok phase=done error= finished="$(now)" last_ok="$(now)" \
 		snapshots:="$snaps" snapshot_count:="$(printf '%s' "$snaps" | jq length)" repo_size:="${size:-0}" \
-		next_run="$(snooze -n ${BACKUP_SCHEDULE:--H16} -s 1d -t "$LASTOK" 2>/dev/null | awk 'NR==1 {print $1}' | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2/')"
+		next_run="$(snooze -n ${BACKUP_SCHEDULE:--H15} -s 1d -t "$LASTOK" 2>/dev/null | awk 'NR==1 {print $1}' | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2/')"
 
 	if [ "${BACKUP_NO_MAC:-0}" != 1 ]; then
 		st=$(mac state) && "$STATUS" set icloud_pending_at_finish:="$(printf '%s' "$st" | jq .pending)" \

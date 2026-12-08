@@ -24,7 +24,7 @@ MAC_HELPER=/Users/akshansh/.local/bin/backup-mac
 # Retention: kept snapshots after each weekly forget.
 BACKUP_KEEP='--keep-daily 7 --keep-weekly 4 --keep-monthly 12'
 
-# When the service runs (snooze time pattern): daily at 16:00, with catch-up
-# within 5 minutes of waking if the laptop was asleep or off at 16:00. Used by
+# When the service runs (snooze time pattern): daily at 15:00, with catch-up
+# within 5 minutes of waking if the laptop was asleep or off at 15:00. Used by
 # /etc/sv/backup/run and for status.json's next_run.
-BACKUP_SCHEDULE='-H16'
+BACKUP_SCHEDULE='-H15'
