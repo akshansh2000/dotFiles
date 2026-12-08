@@ -245,11 +245,12 @@ Flickable {
 		property string value
 		property string sub: ""
 		property color valueColor: Theme.text
-		width: 140
+		width: Math.max(140, col.implicitWidth + 20)   // 10 px margin each side; long values widen the card
 		height: sub ? 80 : 64
 		radius: 8
 		color: Theme.mantle
 		Column {
+			id: col
 			anchors.fill: parent
 			anchors.margins: 10
 			spacing: 4
