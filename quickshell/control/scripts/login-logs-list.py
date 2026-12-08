@@ -207,6 +207,12 @@ def main():
                   filt="greetd|elogind|polkit|loginctl", history=True),
             entry("tuigreet.log", "/tmp/tuigreet.log", "only written with tuigreet --debug"),
         ]},
+        # A system service's own svlogd dir, readable without root (0755/0644)
+        {"name": "System services", "logs": [
+            entry("backup", "/var/log/backup/current",
+                  "restic to the Mac's iCloud: one line per run (UTC); the Backups topic has the rest",
+                  history=True),
+        ]},
         {"name": "Apps", "logs": app_logs()},
         {"name": "Root only", "logs": [
             entry("dmesg.log", "/var/log/dmesg.log", "kernel ring buffer at boot; socklog kernel/ is readable",
