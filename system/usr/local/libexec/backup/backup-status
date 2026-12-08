@@ -6,7 +6,7 @@
 #
 #   backup-status init          new run: result=running, started=now; keeps
 #                               snapshots, snapshot_count, repo_size, last_ok,
-#                               last_integrity_check, icloud_* and next_run
+#                               last_integrity_check, last_prune, icloud_* and next_run
 # Every write stamps "updated" (last activity: a run whose "updated" stops
 # moving while result=running has died).
 #   backup-status set k=v ...   string values; k:=JSON for raw values
@@ -32,7 +32,7 @@ case $1 in
 init)
 	write '{schema: 1, result: "running", phase: "start", started: $now}
 		+ (with_entries(select(.key | IN("snapshots","snapshot_count","repo_size","last_ok",
-			"last_integrity_check","icloud_pending","icloud_synced_at","mac_free_bytes","next_run"))))' \
+			"last_integrity_check","last_prune","icloud_pending","icloud_synced_at","mac_free_bytes","next_run"))))' \
 		--arg now "$(now)" ;;
 set)
 	shift

@@ -179,10 +179,22 @@ cmd_run() {
 		files_changed:="$(printf '%s' "$summary" | jq '.files_changed // 0')"
 
 	if [ "$(date +%u)" = 7 ] || [ "${BACKUP_FORCE_WEEKLY:-0}" = 1 ]; then
+		# Weekly maintenance comes after the snapshot is saved, so a failure here
+		# is recorded in .last_prune and the run still counts as ok (failing it
+		# would skip last-ok and re-run the whole backup every hour).
+		# The data packs are cloud-only on the Mac and unreadable over sftp:
+		# --max-unused unlimited stops repacking for unused space, but small or
+		# partly used packs are still repacked (= read) unless
+		# --repack-cacheable-only limits repacking to tree packs, which come from
+		# the local cache. Fully unused packs are still deleted.
 		"$STATUS" set phase=forget
 		# shellcheck disable=SC2086
-		r forget --prune --max-unused unlimited $BACKUP_KEEP >/dev/null 2>>"$ERRLOG" ||
-			fail "restic forget/prune failed: $(last_err)"
+		if r forget --prune --max-unused unlimited --repack-cacheable-only $BACKUP_KEEP >/dev/null 2>>"$ERRLOG"; then
+			"$STATUS" set last_prune:="$(jq -nc --arg at "$(now)" '{at: $at, result: "ok"}')"
+		else
+			log "weekly prune failed: $(last_err)"
+			"$STATUS" set last_prune:="$(jq -nc --arg at "$(now)" --arg e "$(last_err)" '{at: $at, result: "failed", error: $e}')"
+		fi
 		if r check --with-cache >/dev/null 2>>"$ERRLOG"; then
 			"$STATUS" set last_integrity_check:="$(jq -nc --arg at "$(now)" '{at: $at, result: "ok"}')"
 		else

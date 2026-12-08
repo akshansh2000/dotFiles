@@ -150,5 +150,30 @@ else fail restore_packs "rc=$rc1/$rc2 want=$(echo $want_file | cut -c1-8)/$(echo
 "$B" restore latest "$T/data/nope" "$T/r3" >"$T/out3" 2>"$T/err3"; rc=$?
 if [ $rc -ne 0 ] && ! grep -q '^pack ' "$T/out3" && grep -qi 'not in the snapshot' "$T/err3"; then pass restore_missing; else fail restore_missing "rc=$rc"; fi
 
+# prune_cloud_only: on the Mac the data packs are cloud-only and unreadable
+# over sftp; chmod 000 stands in for that. The weekly prune must still succeed
+# (only tree packs, which are in the local cache, may be repacked). Many small
+# backups, each adding a file that stays, make 10+ small packs still in use,
+# which a plain prune repacks (reading them).
+# Runs last: it leaves the old packs unreadable.
+for i in $(seq 1 12); do head -c 50k /dev/urandom > "$T/data/small-$i.bin"; "$B" run >/dev/null 2>&1; done
+find "$T/repo/data" -type f -exec chmod 000 {} +
+BACKUP_FORCE_WEEKLY=1 "$B" run >"$T/out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && [ "$(st .last_prune.result)" = ok ] && [ "$(st .last_integrity_check.result)" = ok ]
+then pass prune_cloud_only; else fail prune_cloud_only "rc=$rc result=$(st .result) prune=$(st .last_prune | tr -d "\n ") $(tail -2 "$T/out" | tr '\n' ' ')"; fi
+
+# prune_failure_not_fatal: a failed weekly prune comes after the snapshot is
+# saved: the run stays ok and touches last-ok (no hourly re-backup), and the
+# failure is kept in .last_prune
+sed 's/^BACKUP_KEEP=.*/BACKUP_KEEP=--keep-bogus/' "$T/env" > "$T/env-badkeep"
+rm -f "$BACKUP_LASTOK"
+BACKUP_ENV="$T/env-badkeep" BACKUP_FORCE_WEEKLY=1 "$B" run >"$T/out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && [ "$(st .result)" = ok ] && [ -e "$BACKUP_LASTOK" ] && [ "$(st .last_prune.result)" = failed ] && [ -n "$(st .last_prune.error)" ]
+then pass prune_failure_not_fatal; else fail prune_failure_not_fatal "rc=$rc result=$(st .result) prune=$(st .last_prune | tr -d "\n ")"; fi
+
+# prune_kept: a normal (non-weekly) run keeps .last_prune from the last weekly one
+"$B" run >/dev/null 2>&1
+check prune_kept sh -c "[ \"\$(jq -r .last_prune.result '$BACKUP_STATUS')\" = failed ]"
+
 [ $fails -eq 0 ] && echo "all passed" || echo "$fails failed"
 [ $fails -eq 0 ]
