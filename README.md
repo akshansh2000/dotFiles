@@ -100,6 +100,30 @@ before changing anything; they record the non-obvious failures.
      (native Wayland; without it Bitwarden is blurry at 1.5x).
    - Font: JetBrains Mono into `~/.local/share/fonts/JetBrainsMono/`. It is
      what `theme/fonts.sh` expects.
+9. Backups (`docs/backups.md`): restic writes to the Mac mini's iCloud Drive,
+   in `Backups/void-laptop`.
+   - Put the repository password back before the `backup` service runs; it is
+     in Bitwarden. Then install `etc/backup/*` and
+     `usr/local/libexec/backup/*` with step 2:
+     ```sh
+     sudo install -d -m 755 /etc/backup /var/lib/backup   # status.json must stay readable
+     sudo install -d -m 700 /var/cache/restic
+     sudo sh -c 'umask 077; cat > /etc/backup/password'   # paste, Enter, Ctrl+D
+     ```
+   - On the Mac: deploy `backup/mac/` as its README says.
+   - Files back, a few at a time: the Mac downloads only the packs needed.
+     They land under TARGET with their full path:
+     ```sh
+     sudo /usr/local/libexec/backup/backup restore latest /home/akshansh /tmp/restore
+     ```
+   - Everything at once is faster from iCloud as a whole. In Finder on the
+     Mac, choose Download Now on `Backups/void-laptop` (it needs about
+     7 GB free), or run, on the Mac,
+     `find ~/Library/Mobile\ Documents/com~apple~CloudDocs/Backups/void-laptop -type f -exec brctl download {} \;`.
+     Then, on the laptop:
+     ```sh
+     sudo sh -c '. /etc/backup/env; restic -o sftp.args="$BACKUP_SFTP_ARGS" restore latest --target /tmp/restore'
+     ```
 
 ## System files
 
