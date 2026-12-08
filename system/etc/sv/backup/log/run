@@ -1,0 +1,5 @@
+#!/bin/sh
+# 0755 directory + svlogd's default file modes: the log stays readable for the
+# user and the Control centre without sudo. -tt: human-readable UTC timestamps.
+mkdir -p -m 0755 /var/log/backup
+exec svlogd -tt /var/log/backup

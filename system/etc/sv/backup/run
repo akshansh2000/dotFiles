@@ -1,0 +1,19 @@
+#!/bin/sh
+# backup: the daily restic backup to the Mac mini's iCloud Drive (2026-12-08);
+# design in ~/.config/docs/backups.md. Enabled with
+#   sudo ln -s /etc/sv/backup /var/service/
+# snooze sleeps until the next BACKUP_SCHEDULE time (/etc/backup/env: -H16 =
+# 16:00), then execs the backup in its own place; when that exits, runsv starts
+# snooze again for the next day.
+#   -t last-ok -s 1d   a slot missed while the laptop was asleep or off runs as
+#                      soon as it is back (within a day): snooze wakes every
+#                      5 min and compares last-ok with the slot. A failed run
+#                      leaves last-ok alone, so it is retried after the
+#                      backup's own 1 h wait.
+#   sudo sv alarm backup   SIGALRM: snooze runs the backup now. During a run the
+#                      backup ignores it; during the retry wait it ends the wait.
+# Status: /var/lib/backup/status.json; log: /var/log/backup/current.
+exec 2>&1
+. /etc/backup/env || exit 1
+# shellcheck disable=SC2086
+exec snooze $BACKUP_SCHEDULE -s 1d -t /var/lib/backup/last-ok /usr/local/libexec/backup/backup run
