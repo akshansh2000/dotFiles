@@ -37,6 +37,9 @@
 #                (install.sh would merge keys into "global"; ours are per layout).
 #   keys         Over9k's keys live under "layout:over9k", so the main layout
 #                keeps ctrl-tab = tab.next and plain tab/pane close.
+#   conductor    a "conductor" chip on an agent row whose terminal is a harness
+#                conductor (labels harness.role=conductor, harness.conductor=<name>),
+#                in that conductor's theme colour (the cockpit, ~/Code/harness).
 import json, os, sys
 
 HOME = os.path.expanduser("~")
@@ -321,6 +324,23 @@ const staleTip = (l) => `Reset since the last reading${l.read ? ` (${readAt(l.re
     ("update: Update runs update.sh", "over9k-options/main.js",
      '  git pull -q --no-rebase --ff-only origin "$2" && sh ./install.sh --yes --no-claude --home "$3"',
      '  sh "$3/over9k-local/update.sh"  # over9k-local: instead of git pull + install.sh'),
+
+    # The harness cockpit's conductor chip (~/Code/harness/herdr-app/over9k-patch.py).
+    ("conductor: chip", "over9k/main.js",
+     '''  endChips(a, p, t) {
+    const to = this.sshedTo(p.terminal, "self");
+    const els = [
+''',
+     '''  endChips(a, p, t) {
+    const to = this.sshedTo(p.terminal, "self");
+    // over9k-local: a harness conductor (labels harness.role=conductor and
+    // harness.conductor=<name>, ~/Code/harness) gets a "conductor" chip in its colour.
+    const labels = (this.frame.terms ?? []).find((k) => k.address === p.terminal)?.labels;
+    const conductor = labels?.["harness.role"] === "conductor" ? labels["harness.conductor"] : null;
+    const cc = conductor && (theme()[{ krypton: "ansi3", personal: "ansi5", career: "ansi6" }[conductor]] ?? t.accent);
+    const els = [
+      conductor && div().flex_none().px(5).rounded(4).border_1().border_color(cc).text_color(cc).text_size(10.5).child("conductor"),
+'''),
 ]
 
 # Over9k's keys (its over9k/keys.json), scoped to its layout.
