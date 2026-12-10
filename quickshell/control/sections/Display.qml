@@ -121,7 +121,7 @@ Column {
 		GridView {
 			id: grid
 			width: parent.width
-			height: 300
+			height: 600
 			clip: true
 			// At least two columns, ~200 px each, filling the centre panel (it's
 			// only ~400 px wide in the 1200 px floating window).
@@ -138,6 +138,8 @@ Column {
 			delegate: Item {
 				id: cell
 				required property string filePath
+				required property string fileBaseName
+				readonly property bool isCurrent: filePath === display.current
 				width: grid.cellWidth
 				height: grid.cellHeight
 
@@ -147,7 +149,7 @@ Column {
 					radius: 6
 					color: Theme.crust
 					border.width: 2
-					border.color: cell.filePath === display.current ? Theme.mauve
+					border.color: cell.isCurrent ? Theme.mauve
 						: (hover.containsMouse ? Theme.surface1 : "transparent")
 
 					Image {
@@ -158,6 +160,28 @@ Column {
 						sourceSize.height: 225
 						fillMode: Image.PreserveAspectCrop
 						asynchronous: true
+					}
+
+					// The file name, on hover only: a strip over the image's bottom edge.
+					Rectangle {
+						visible: hover.containsMouse
+						anchors.left: parent.left
+						anchors.right: parent.right
+						anchors.bottom: parent.bottom
+						anchors.margins: 3
+						height: 20
+						color: Qt.alpha(Theme.crust, 0.8)
+						Text {
+							anchors.fill: parent
+							anchors.leftMargin: 6
+							anchors.rightMargin: 6
+							verticalAlignment: Text.AlignVCenter
+							text: cell.fileBaseName
+							elide: Text.ElideRight
+							color: cell.isCurrent ? Theme.mauve : Theme.text
+							font.family: Theme.fontSans
+							font.pixelSize: 11
+						}
 					}
 				}
 
