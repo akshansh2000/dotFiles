@@ -90,11 +90,12 @@ window#waybar {
 }
 
 /* niri's buttons carry no occupied dot (below), so they drop the room river
-   keeps for it: no 16px minimum width, so the focused fill is a square
-   around the digit rather than a wider box (2026-12-15). */
+   keeps for it: no 16px minimum width, and equal sides keep the digit
+   centred. 7px made an exact square; 8px (a touch wider) was the pick
+   (2026-12-15). */
 #workspaces button {
 	min-width: 0;
-	padding: 0 7px;
+	padding: 0 8px;
 }
 
 /* Tag state is shown with a dot, not a fill: only the focused tag gets a
