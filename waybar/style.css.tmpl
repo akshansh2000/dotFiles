@@ -89,6 +89,14 @@ window#waybar {
 	color: #{{SUBTEXT0}};
 }
 
+/* niri's buttons carry no occupied dot (below), so they drop the room river
+   keeps for it: no 16px minimum width, so the focused fill is a square
+   around the digit rather than a wider box (2026-12-15). */
+#workspaces button {
+	min-width: 0;
+	padding: 0 7px;
+}
+
 /* Tag state is shown with a dot, not a fill: only the focused tag gets a
    background. GTK3 CSS has no ::before/::after and no `content` property, so
    the dot is a radial-gradient background image - the standard GTK idiom.
