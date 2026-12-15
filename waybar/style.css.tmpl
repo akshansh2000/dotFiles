@@ -72,9 +72,9 @@ window#waybar {
    1200ms` - and the occupancy dot below IS a background-image, so it inherited
    a 1.2s fade in/out on every window open, close and tag switch. */
 /* #workspaces is niri's workspace module (config-niri.jsonc, 2026-12-15),
-   styled exactly like river's tags. niri has no "occupied" class - it marks
-   the opposite, .empty - so the dot rule is :not(.empty), and niri's always-
-   present trailing empty workspace shows a bare number. */
+   styled like river's tags but WITHOUT the occupied dot: niri drops empty
+   workspaces by itself (bar the one trailing spare), so a dot would mark
+   nearly every button and say nothing. Only the urgent dot is shared. */
 #tags button,
 #workspaces button {
 	padding: 0 6px;
@@ -98,8 +98,7 @@ window#waybar {
    Rule order matters here: .occupied, .urgent and .focused all have the same
    specificity (1,1,1), so the later rule wins. urgent must therefore come
    after occupied, and the focused inversions last. */
-#tags button.occupied,
-#workspaces button:not(.empty) {
+#tags button.occupied {
 	background-image: radial-gradient(circle, #{{TEXT}} 45%, transparent 50%);
 	background-repeat: no-repeat;
 	background-size: 5px 5px;
@@ -127,7 +126,6 @@ window#waybar {
    neither white nor red is readable on the mauve fill. */
 #tags button.focused.occupied,
 #tags button.focused.urgent,
-#workspaces button.focused:not(.empty),
 #workspaces button.focused.urgent {
 	background-image: radial-gradient(circle, #{{BASE}} 45%, transparent 50%);
 }
