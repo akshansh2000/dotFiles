@@ -326,12 +326,20 @@ window-rule {
     default-column-width {}
 }
 
-// RICE: every new tiled window opens maximized, i.e. the Mod+F state
-// (maximize-column: full width, gaps and border kept), so Mod+F toggles it back
-// down to the default half width. Not open-maximized-to-edges, which is the
-// borderless Mod+M look. Dialogs with a parent open floating and aren't affected.
-// Leave an app out with `exclude app-id=...` here (2026-12-15).
+// RICE: these apps open maximized, i.e. the Mod+F state (maximize-column: full
+// width, gaps and border kept), so Mod+F toggles them back down to half width.
+// Not open-maximized-to-edges, which is the borderless Mod+M look. Everything
+// else opens at the default half width. A global rule was tried first and
+// dropped the same day; per-app was the pick (2026-12-15). Several `match`
+// lines = any of them. Find a new app's id with `niri msg windows`.
+// Spotify is the flatpak: its id is "spotify" on Wayland or "Spotify" via
+// XWayland, hence the case-insensitive match.
 window-rule {
+    match app-id=r#"^zen$"#
+    match app-id=r#"^firefox$"#
+    match app-id=r#"^herdr-app$"#
+    match app-id=r#"^mpv$"#
+    match app-id=r#"(?i)^(spotify|com\.spotify\.Client)$"#
     open-maximized true
 }
 
