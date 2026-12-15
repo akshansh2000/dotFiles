@@ -1,0 +1,11 @@
+# Let the `input` group switch the ELAN touchpad off and on through the kernel's
+# per-device `inhibited` switch (1 = no events delivered, 0 = normal), so
+# ~/.config/river/touchpad-toggle.sh (the touchpad key, F21 =
+# XF86TouchpadToggle) works the same under river and niri without root.
+# Matches the input nodes for both the "...Touchpad" and the "...Mouse" node:
+# they're the same hardware. The state resets to on at every boot. (2026-12-16)
+#
+# Staged copy - the repo copy is the source. Install with:
+#   ~/.config/system/install.sh etc/udev/rules.d/70-touchpad-inhibit.rules
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --attr-match=name="ELAN1201*"
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="input*", ATTR{name}=="ELAN1201:00 04F3:3098 *", RUN+="/usr/bin/chgrp input /sys%p/inhibited", RUN+="/usr/bin/chmod g+w /sys%p/inhibited"

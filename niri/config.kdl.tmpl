@@ -455,6 +455,10 @@ binds {
     XF86KbdBrightnessUp allow-when-locked=true { spawn-sh "~/.config/river/kbd-backlight up"; }
     XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "~/.config/river/kbd-backlight down"; }
 
+    // RICE: the touchpad key (F21 = XF86TouchpadToggle). The script flips the
+    // kernel's `inhibited` flag, shared with river; Quickshell shows On/Off.
+    XF86TouchpadToggle { spawn-sh "~/.config/river/touchpad-toggle.sh"; }
+
     // Open/close the Overview: a zoomed-out view of workspaces and windows.
     // You can also move the mouse into the top-left hot corner,
     // or do a four-finger swipe up on a touchpad.

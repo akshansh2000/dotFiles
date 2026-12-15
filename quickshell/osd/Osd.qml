@@ -1,6 +1,6 @@
 // OSD = on-screen display (2026-11-11): a short-lived card at the top
 // centre, just under waybar's clock, whenever volume, output device, mic
-// mute, screen brightness or keyboard backlight changes. It reacts to the
+// mute, screen brightness, keyboard backlight or touchpad on/off changes. It reacts to the
 // VALUE changing (see services/), not to keypresses, so changes from
 // headphone buttons, pwvucontrol or Bluetooth show too and no keybinding
 // needs to know about it.
@@ -13,7 +13,7 @@ import QtQuick
 Scope {
 	id: root
 
-	property string kind: "volume"   // volume | mic | brightness | keyboard
+	property string kind: "volume"   // volume | mic | brightness | keyboard | touchpad
 	property bool shown: false
 
 	// Every service starts at 0 and jumps to the real value once it has read
@@ -56,6 +56,11 @@ Scope {
 		target: KbdBacklight
 		function onLevelChanged() { root.show("keyboard"); }
 	}
+	// Re-read after each press of the touchpad key (services/Touchpad.qml).
+	Connections {
+		target: Touchpad
+		function onEnabledChanged() { root.show("touchpad"); }
+	}
 
 	function glyph(cp) { return String.fromCodePoint(cp); }
 
@@ -92,18 +97,25 @@ Scope {
 					return root.glyph(0xF00E0);                               // brightness-7
 				case "keyboard":
 					return root.glyph(0xF030C);                               // keyboard
+				case "touchpad":
+					return root.glyph(0xF0741);                               // gesture-tap; red when off
 				default:
 					// One static speaker; the bar carries the level.
 					return root.glyph(Audio.muted ? 0xF0581 : 0xF057E);      // volume-off / volume-high
 				}
 			}
 			iconColor: (root.kind === "volume" && Audio.muted)
-				|| (root.kind === "mic" && Audio.micMuted) ? Theme.red : Theme.text
+				|| (root.kind === "mic" && Audio.micMuted)
+				|| (root.kind === "touchpad" && !Touchpad.enabled) ? Theme.red : Theme.text
 
 			label: root.kind === "mic" ? Audio.sourceName
 				: root.kind === "brightness" ? "Display"
 				: root.kind === "keyboard" ? "Keyboard"
+				: root.kind === "touchpad" ? "Touchpad"
 				: Audio.sinkName
+
+			status: root.kind === "touchpad" ? (Touchpad.enabled ? "On" : "Off") : ""
+			statusColor: Touchpad.enabled ? Theme.text : Theme.red
 
 			value: root.kind === "mic" ? Audio.micVolume
 				: root.kind === "brightness" ? Brightness.level

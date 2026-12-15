@@ -295,6 +295,10 @@ riverctl map normal None XF86KbdBrightnessUp spawn '~/.config/river/kbd-backligh
 riverctl map locked None XF86KbdBrightnessUp spawn '~/.config/river/kbd-backlight up'
 riverctl map normal None XF86KbdBrightnessDown spawn '~/.config/river/kbd-backlight down'
 riverctl map locked None XF86KbdBrightnessDown spawn '~/.config/river/kbd-backlight down'
+# The touchpad key sends F21 = XF86TouchpadToggle. touchpad-toggle.sh switches
+# the kernel's `inhibited` flag (same script under niri); Quickshell's OSD
+# shows On/Off.
+riverctl map normal None XF86TouchpadToggle spawn '~/.config/river/touchpad-toggle.sh'
 
 riverctl map normal None XF86AudioPlay spawn 'playerctl play-pause'
 riverctl map locked None XF86AudioPlay spawn 'playerctl play-pause'

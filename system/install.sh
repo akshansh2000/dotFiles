@@ -34,6 +34,7 @@ norm() {   # any spelling -> etc/... or usr/local/libexec/...
 hint() {   # what makes the new file take effect
 	case $1 in
 	etc/iwd/*)          echo "  -> sudo sv restart iwd" ;;
+	etc/udev/rules.d/70-touchpad-inhibit.rules) echo "  -> sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --attr-match=name='ELAN1201*'" ;;
 	etc/udev/*)         echo "  -> sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw" ;;
 	etc/default/grub)   echo "  -> sudo grub-mkconfig -o /boot/grub/grub.cfg (then reboot)" ;;
 	etc/greetd/*)       echo "  -> used from the next greeter start (log out)" ;;
