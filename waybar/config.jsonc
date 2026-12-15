@@ -4,7 +4,7 @@
 	"height": 28,
 	"modules-left": ["river/tags", "custom/layout", "custom/hidden", "river/window"],
 	"modules-center": ["clock"],
-	"modules-right": ["custom/touchpad", "custom/wifi", "custom/bluetooth", "custom/volume", "custom/mic", "custom/battery", "tray"],
+	"modules-right": ["custom/wifi", "custom/bluetooth", "custom/touchpad", "custom/volume", "custom/mic", "custom/battery", "tray"],
 
 	"river/tags": {
 		"num-tags": 9
@@ -97,8 +97,11 @@
 	// per-module, not global. `-f` (always fork) matters: plain `setsid` only
 	// forks when the caller is already a process group leader, otherwise it
 	// execs in place and the menu stays waybar's child.
-	// Touchpad off indicator (2026-12-16): the red trackpad-lock icon while the
-	// touchpad key has it switched off, nothing (module hidden) while it's on.
+	// Touchpad state (2026-12-16): always shown - the plain trackpad icon while
+	// on, the red trackpad-lock while the touchpad key has it switched off.
+	// (Shown only while off for a few minutes first; made permanent the same
+	// day.) No on-click yet: meant to open a future Control centre "Touchpad
+	// and mouse" section.
 	// No polling: river/touchpad-toggle.sh sends `pkill -RTMIN+10 waybar` after
 	// every switch, and the state resets to on at boot, when waybar starts anyway.
 	"custom/touchpad": {

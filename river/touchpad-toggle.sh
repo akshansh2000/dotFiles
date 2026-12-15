@@ -4,8 +4,8 @@
 #
 #   touchpad-toggle.sh [toggle|on|off|status|waybar]     (default: toggle)
 #
-# `waybar` prints waybar's custom/touchpad JSON: nothing while the touchpad is
-# on (the module hides), the red trackpad-lock icon while it's off.
+# `waybar` prints waybar's custom/touchpad JSON: the plain trackpad icon
+# (class "on") or the trackpad-lock icon (class "off", red in style.css).
 #
 # Uses the kernel's per-device `inhibited` switch rather than the compositor:
 # 1 = the kernel delivers no events, 0 = normal. That works the same under
@@ -57,12 +57,13 @@ toggle) if [ "$(state)" = on ]; then set_state 1; else set_state 0; fi ;;
 on)     set_state 0 ;;
 off)    set_state 1 ;;
 status) state ;;
-# The icon is md-trackpad-lock U+F0933, written as its JSON escape (UTF-16
-# surrogate pair) so no raw private-use glyph sits in this file.
+# Icons: md-trackpad U+F07F8 and md-trackpad-lock U+F0933, written as their
+# JSON escapes (UTF-16 surrogate pairs) so no raw private-use glyph sits in
+# this file.
 waybar) if [ "$(state)" = off ]; then
-		printf '%s\n' '{"text": "\udb82\udd33", "tooltip": "Touchpad off (touchpad key turns it back on)", "class": "off"}'
+		printf '%s\n' '{"text": "\udb82\udd33", "tooltip": "Touchpad off (the touchpad key turns it back on)", "class": "off"}'
 	else
-		printf '%s\n' '{"text": ""}'
+		printf '%s\n' '{"text": "\udb81\udff8", "tooltip": "Touchpad on", "class": "on"}'
 	fi ;;
 *)      echo "usage: ${0##*/} [toggle|on|off|status|waybar]" >&2; exit 2 ;;
 esac

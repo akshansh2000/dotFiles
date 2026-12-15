@@ -153,10 +153,21 @@ window#waybar {
 	padding: 0 10px;
 }
 
-/* Touchpad switched off (touchpad key, river/touchpad-toggle.sh): only shown
-   then, always red - the same red trackpad-lock as the Quickshell OSD. */
+/* Touchpad (touchpad key, river/touchpad-toggle.sh): the plain trackpad in the
+   bar's icon colour while on, the trackpad-lock in red while off - the same
+   red lock as the Quickshell OSD. */
 #custom-touchpad {
+	color: #{{SUBTEXT0}};
+	min-width: 13px;
+}
+
+/* The lock glyph is wider (13 vs 11.8 px at 14px, hence the min-width above:
+   without it the module resized on every toggle and shifted wifi/bluetooth)
+   and draws its pad 1/12 em higher than the plain one: 2px of top padding
+   moves it down 1px so the pads line up (same fix as the Quickshell OSD). */
+#custom-touchpad.off {
 	color: #{{RED}};
+	padding-top: 2px;
 }
 
 /* The layout indicator is wideriver's box-drawing symbol. In the bar's sans font
