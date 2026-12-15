@@ -1,0 +1,20 @@
+// waybar under niri (2026-12-15) - chosen by ~/.local/sv/waybar/run when niri
+// is the session. Everything is inherited from config.jsonc through "include";
+// waybar gives the including file precedence, so only the differences are
+// here: niri's workspaces and window title in place of river/tags, wideriver's
+// layout symbol (custom/layout). The Super+Y hidden count (custom/hidden) is
+// kept but fed by niri/stash.sh instead of river-state.
+// Styling is shared: style.css styles #workspaces like #tags.
+{
+	"include": ["~/.config/waybar/config.jsonc"],
+	"modules-left": ["niri/workspaces", "custom/hidden", "niri/window"],
+	"custom/hidden": {
+		"exec": "~/.config/niri/stash.sh count",
+		"return-type": "json",
+		"interval": 2,
+		"on-click": "~/.config/niri/stash.sh unhide"
+	},
+	"niri/window": {
+		"max-length": 60
+	}
+}

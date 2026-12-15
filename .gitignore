@@ -53,6 +53,10 @@
 /river/river-state/river-status-unstable-v1-protocol.c
 
 # --- bar, launcher, notifications, lock ---
+# --- niri (second session, picked in tuigreet; 2026-12-15) ---
+!/niri/
+/niri/config.kdl
+
 !/waybar/
 /waybar/style.css
 /waybar/scripts/__pycache__/

@@ -71,7 +71,12 @@ window#waybar {
    a material ripple - `transition: ... background-size 300ms, background-image
    1200ms` - and the occupancy dot below IS a background-image, so it inherited
    a 1.2s fade in/out on every window open, close and tag switch. */
-#tags button {
+/* #workspaces is niri's workspace module (config-niri.jsonc, 2026-12-15),
+   styled exactly like river's tags. niri has no "occupied" class - it marks
+   the opposite, .empty - so the dot rule is :not(.empty), and niri's always-
+   present trailing empty workspace shows a bare number. */
+#tags button,
+#workspaces button {
 	padding: 0 6px;
 	margin: 0;
 	min-width: 16px;
@@ -93,7 +98,8 @@ window#waybar {
    Rule order matters here: .occupied, .urgent and .focused all have the same
    specificity (1,1,1), so the later rule wins. urgent must therefore come
    after occupied, and the focused inversions last. */
-#tags button.occupied {
+#tags button.occupied,
+#workspaces button:not(.empty) {
 	background-image: radial-gradient(circle, #{{TEXT}} 45%, transparent 50%);
 	background-repeat: no-repeat;
 	background-size: 5px 5px;
@@ -102,7 +108,8 @@ window#waybar {
 
 /* Urgent is dot-only - no fill, and the tag number is left alone. An urgent
    tag is nearly always occupied too, so this just recolours that same dot. */
-#tags button.urgent {
+#tags button.urgent,
+#workspaces button.urgent {
 	background-color: transparent;
 	background-image: radial-gradient(circle, #{{RED}} 45%, transparent 50%);
 	background-repeat: no-repeat;
@@ -110,7 +117,8 @@ window#waybar {
 	background-position: 94% 12%;
 }
 
-#tags button.focused {
+#tags button.focused,
+#workspaces button.focused {
 	background-color: #{{MAUVE}};
 	color: #{{BASE}};
 }
@@ -118,7 +126,9 @@ window#waybar {
 /* The dot inverts on the focused tag for the same reason the number does -
    neither white nor red is readable on the mauve fill. */
 #tags button.focused.occupied,
-#tags button.focused.urgent {
+#tags button.focused.urgent,
+#workspaces button.focused:not(.empty),
+#workspaces button.focused.urgent {
 	background-image: radial-gradient(circle, #{{BASE}} 45%, transparent 50%);
 }
 
