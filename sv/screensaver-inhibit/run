@@ -4,4 +4,14 @@
 # no other working route on this machine, is in the script itself.
 #
 # stdbuf is not needed - the script flushes every log line itself.
+# Stands down while niri is the session (2026-12-15): `niri --session` owns
+# org.freedesktop.ScreenSaver itself and turns Inhibit into its own idle
+# inhibition, which pauses swayidle's ladder the same way. Without this the
+# script lost the name to niri and exited, once a second. Live process
+# check, as in ~/.local/sv/wideriver/run (river wins).
+if pgrep -xu "$(id -u)" niri >/dev/null 2>&1 && ! pgrep -xu "$(id -u)" river >/dev/null 2>&1; then
+	sleep 2
+	exit 0
+fi
+
 exec python3 "$HOME/.config/river/screensaver-inhibit.py"
