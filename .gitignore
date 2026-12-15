@@ -56,6 +56,7 @@
 # --- niri (second session, picked in tuigreet; 2026-12-15) ---
 !/niri/
 /niri/config.kdl
+!/xdg-desktop-portal/
 
 !/waybar/
 /waybar/style.css
