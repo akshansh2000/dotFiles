@@ -342,6 +342,9 @@ window-rule {
     match app-id=r#"^mpv$"#
     match app-id=r#"(?i)^(spotify|com\.spotify\.Client)$"#
     match app-id=r#"(?i)^(stremio|com\.stremio\.Stremio)$"#
+    // The Quickshell Control centre: app-id AND title in one match, so only
+    // that window of org.quickshell (2026-12-16).
+    match app-id=r#"^org\.quickshell$"# title="^Control centre$"
     open-maximized true
 }
 
