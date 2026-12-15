@@ -4,7 +4,7 @@
  *   river-state waybar   run forever, print one JSON line for a waybar
  *                        custom module whenever the answer changes
  *   river-state hidden   the same, for the hidden-windows indicator: how many
- *                        windows sit on the hidden tags (Super+U)
+ *                        windows sit on the hidden tags (Super+Y)
  *   river-state count TAGS   print how many views have exactly the tag
  *                        bitmask TAGS on the focused output, then exit
  *                        (e.g. `count 2147483648`: windows hidden while
@@ -24,7 +24,7 @@
  *     empty.
  *   - Next/previous tag bindings. set-focused-tags takes an absolute bitmask,
  *     so stepping needs the current one.
- *   - The hidden-windows indicator (2026-10-30). Super+U "hides" a window by
+ *   - The hidden-windows indicator (2026-10-30). Super+Y (Super+U until 2026-12-15) "hides" a window by
  *     moving it to tag 31 or 32 (see river/hide.sh), which waybar's tag list
  *     never shows, so without
  *     a count a hidden window is easy to forget. view_tags lists every view's
@@ -283,7 +283,7 @@ static void emit_waybar(void) {
 
 /* Views whose tags are exactly `tags` - so a window made sticky with
  * Super+Shift+0 (all 32 bits, the hidden ones included), which is visible
- * everywhere, never counts as hidden. Focused output, like Super+Shift+U,
+ * everywhere, never counts as hidden. Focused output, like Super+Shift+Y,
  * which unhides only from there. */
 static size_t count_exact(const struct output *o, uint32_t tags) {
 	size_t n = 0;
@@ -311,7 +311,7 @@ static void emit_hidden(void) {
 		/* \uf070 = Font Awesome eye-slash, written as a JSON escape so the
 		 * Private-Use glyph never has to exist as raw bytes in this file. */
 		printf("{\"text\":\"\\uf070 %ld\",\"tooltip\":\"%ld hidden window%s - "
-				"click or Super+Shift+U brings back the last one\","
+				"click or Super+Shift+Y brings back the last one\","
 				"\"class\":\"hidden\"}\n", n, n, n == 1 ? "" : "s");
 	}
 	fflush(stdout);

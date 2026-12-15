@@ -1,5 +1,5 @@
 #!/bin/sh
-# Super+Shift+U and the waybar hidden count's click (2026-10-30): bring back
+# Super+Shift+Y (was Super+Shift+U until 2026-12-15) and the waybar hidden count's click (2026-10-30): bring back
 # the most recently hidden window (see hide.sh for tags 31/32).
 # River commands act on the FOCUSED window, and a hidden one can't be focused
 # where it is - so show both hidden tags for an instant (river focuses the

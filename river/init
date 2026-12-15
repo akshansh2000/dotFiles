@@ -208,8 +208,8 @@ riverctl map normal Super Space toggle-float
 riverctl map normal Super F toggle-fullscreen
 
 # --- Hide / unhide (2026-10-30) ---
-riverctl map normal Super U spawn '~/.config/river/hide.sh'
-riverctl map normal Super+Shift U spawn '~/.config/river/unhide.sh'
+riverctl map normal Super Y spawn '~/.config/river/hide.sh'
+riverctl map normal Super+Shift Y spawn '~/.config/river/unhide.sh'
 
 # --- Multi-output ---
 riverctl map normal Super Period focus-output next

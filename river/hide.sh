@@ -1,5 +1,5 @@
 #!/bin/sh
-# Super+U (2026-10-30): hide the focused window. River has no minimise, so
+# Super+Y (2026-10-30; was Super+U until 2026-12-15): hide the focused window. River has no minimise, so
 # "hidden" means moved to one of the last two tags - river has exactly 32,
 # and these stay clear of any real workspace numbering:
 #   tag 31 (1 << 30)  hidden
