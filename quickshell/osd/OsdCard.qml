@@ -1,6 +1,9 @@
 // The OSD's card: icon on the left; device label above a level bar on the
 // right. No number, by choice. On/off things (the touchpad, 2026-12-16) set
-// `status` instead: a word in place of the bar. Looks like a mako popup (mantle, 2 px mauve
+// showBar: false - just one line, vertically centred, worded by the caller
+// ("Touchpad off"); the icon carries the state. A bold On/Off line under the
+// label was tried first and dropped: it pushed the label up against the
+// border. Looks like a mako popup (mantle, 2 px mauve
 // border, radius 8, padding 12) so the two read as one family.
 import qs
 import QtQuick
@@ -15,8 +18,7 @@ Rectangle {
 	property real maxValue: 1       // what a full bar means (1.3 for volume)
 	property real markAt: -1        // value to draw a divider at; <0 = none
 	property color barColor: Theme.mauve
-	property string status: ""      // non-empty: show this text instead of the bar
-	property color statusColor: Theme.text
+	property bool showBar: true     // false: a single centred line, no bar
 
 	implicitWidth: 300
 	implicitHeight: 64
@@ -50,24 +52,14 @@ Rectangle {
 			width: parent.width
 			text: card.label
 			elide: Text.ElideRight
-			color: Theme.subtext0
+			color: card.showBar ? Theme.subtext0 : Theme.text
 			font.family: Theme.fontSans
-			font.pixelSize: 13
-		}
-
-		Text {
-			visible: card.status !== ""
-			width: parent.width
-			text: card.status
-			color: card.statusColor
-			font.family: Theme.fontSans
-			font.pixelSize: 15
-			font.bold: true
+			font.pixelSize: card.showBar ? 13 : 14
 		}
 
 		Rectangle {
 			id: track
-			visible: card.status === ""
+			visible: card.showBar
 			width: parent.width
 			height: 6
 			radius: 3

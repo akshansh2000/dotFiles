@@ -98,7 +98,7 @@ Scope {
 				case "keyboard":
 					return root.glyph(0xF030C);                               // keyboard
 				case "touchpad":
-					return root.glyph(0xF0741);                               // gesture-tap; red when off
+					return root.glyph(Touchpad.enabled ? 0xF07F8 : 0xF0933);  // trackpad / trackpad-lock
 				default:
 					// One static speaker; the bar carries the level.
 					return root.glyph(Audio.muted ? 0xF0581 : 0xF057E);      // volume-off / volume-high
@@ -111,11 +111,10 @@ Scope {
 			label: root.kind === "mic" ? Audio.sourceName
 				: root.kind === "brightness" ? "Display"
 				: root.kind === "keyboard" ? "Keyboard"
-				: root.kind === "touchpad" ? "Touchpad"
+				: root.kind === "touchpad" ? (Touchpad.enabled ? "Touchpad on" : "Touchpad off")
 				: Audio.sinkName
 
-			status: root.kind === "touchpad" ? (Touchpad.enabled ? "On" : "Off") : ""
-			statusColor: Touchpad.enabled ? Theme.text : Theme.red
+			showBar: root.kind !== "touchpad"
 
 			value: root.kind === "mic" ? Audio.micVolume
 				: root.kind === "brightness" ? Brightness.level
