@@ -115,6 +115,12 @@ Scope {
 				: Audio.sinkName
 
 			showBar: root.kind !== "touchpad"
+			// md-trackpad-lock draws its pad 1/12 em higher than md-trackpad (to
+			// fit the padlock): move it down so the two pads line up exactly
+			// when the card flips between them. Measured 2026-12-16 from
+			// screenshots of the same area in both states.
+			iconShiftY: root.kind === "touchpad" && !Touchpad.enabled ? 26 / 12 : 0
+			iconShiftX: root.kind === "touchpad" && !Touchpad.enabled ? 26 / 24 : 0
 
 			value: root.kind === "mic" ? Audio.micVolume
 				: root.kind === "brightness" ? Brightness.level

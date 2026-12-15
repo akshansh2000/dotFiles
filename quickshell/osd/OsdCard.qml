@@ -19,6 +19,10 @@ Rectangle {
 	property real markAt: -1        // value to draw a divider at; <0 = none
 	property color barColor: Theme.mauve
 	property bool showBar: true     // false: a single centred line, no bar
+	// Nudge for glyphs drawn off-centre in their own cell, in px (the touchpad
+	// lock icon sits higher than the plain one; Osd.qml sets these).
+	property real iconShiftX: 0
+	property real iconShiftY: 0
 
 	implicitWidth: 300
 	implicitHeight: 64
@@ -30,8 +34,9 @@ Rectangle {
 	Text {
 		id: iconText
 		anchors.left: parent.left
-		anchors.leftMargin: 14
+		anchors.leftMargin: 14 + card.iconShiftX
 		anchors.verticalCenter: parent.verticalCenter
+		anchors.verticalCenterOffset: card.iconShiftY
 		width: 32
 		horizontalAlignment: Text.AlignHCenter
 		text: card.icon
@@ -41,8 +46,10 @@ Rectangle {
 	}
 
 	Column {
-		anchors.left: iconText.right
-		anchors.leftMargin: 12
+		// Fixed x (icon margin 14 + width 32 + gap 12), not anchored to the
+		// icon, so an iconShiftX nudge never moves the text.
+		anchors.left: parent.left
+		anchors.leftMargin: 58
 		anchors.right: parent.right
 		anchors.rightMargin: 16
 		anchors.verticalCenter: parent.verticalCenter
