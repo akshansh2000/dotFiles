@@ -350,7 +350,10 @@ riverctl background-color "0x$THEME_BASE"
 # Urgent = a window on another tag asked for focus via xdg-activation, the
 # same signal that lights the red dot on its tag in waybar.
 riverctl border-color-urgent "0x$THEME_RED"
-riverctl set-repeat 50 300
+# Key repeat: <rate per second> <delay in ms>. Was 50/300 (fast); slowed to
+# 35/400 on 2026-12-15 - fewer runaway repeats, a beat longer before it
+# starts. niri/config.kdl.tmpl carries the same values (repeat-rate/-delay).
+riverctl set-repeat 35 400
 
 # --- Rules ---
 riverctl rule-add -app-id "rofi" float
