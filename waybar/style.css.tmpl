@@ -26,9 +26,37 @@
 	transition: none;
 }
 
+/* Floating pills (2026-12-15): the bar itself is see-through and each module
+   group (.modules-left/-center/-right are waybar's own group boxes) gets its
+   own rounded base fill, so the wallpaper shows between them. swaybg already
+   draws under the bar's strip - it is on the background layer, which always
+   spans the whole output - so nothing about layering or the exclusive zone
+   changes. Only a floating window dragged up into the strip now shows
+   through the gaps. No border: a 1px surface0 edge was tried first and
+   removed by preference, so on a wallpaper whose sky is base the pills
+   blend into it. The side margins match
+   wideriver's 12px outer gap, so the pills line up with window edges. */
 window#waybar {
-	background-color: #{{BASE}};
+	background-color: transparent;
 	color: #{{SUBTEXT0}};
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+	background-color: #{{BASE}};
+	border-radius: 8px;
+	margin-top: 2px;
+	margin-bottom: 2px;
+	padding: 0 2px;
+}
+
+.modules-left {
+	margin-left: 12px;
+}
+
+.modules-right {
+	margin-right: 12px;
 }
 
 /* Geometry is stated in full rather than inherited. These are the values GTK's
