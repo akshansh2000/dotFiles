@@ -68,6 +68,16 @@
 #       mode fixes this for wide without breaking the other layouts. There is no alternating
 #       or auto-balanced left/right mode in 1.3.1 or master; a local patch was
 #       considered and deferred (2026-09-25).
+# Stands down while niri is the session (2026-12-15): there is no river to
+# talk to, and it would exit and be restarted every second. The check is the
+# live process list, not the environment - this supervisor tree can outlive
+# a login (see niri/startup.sh). Under river it falls straight through; after
+# a switch back to river it starts within ~3s.
+if ! pgrep -xu "$(id -u)" river >/dev/null 2>&1; then
+	sleep 2
+	exit 0
+fi
+
 . "$HOME/.config/theme/colors.sh"
 
 exec /usr/local/bin/wideriver \

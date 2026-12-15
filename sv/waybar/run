@@ -21,9 +21,26 @@
 # plus a manual relaunch - runit would start a second one alongside it.
 # The wifi/bluetooth menus still refresh modules with `pkill -RTMIN+N waybar`;
 # a signal is not a kill and is unaffected by supervision.
+# Between sessions (old compositor gone, next one not up yet) there is nothing
+# to draw on, and the config below is chosen by which compositor is running:
+# wait for one rather than start with the wrong config (2026-12-15).
+if ! pgrep -xu "$(id -u)" 'river|niri' >/dev/null 2>&1; then
+	sleep 1
+	exit 0
+fi
+
 for _ in $(seq 50); do
 	pactl info >/dev/null 2>&1 && break
 	sleep 0.1
 done
+
+# Under niri (2026-12-15) the bar uses config-niri.jsonc: the same bar with
+# niri's workspace and window modules in place of the river ones. Live process
+# check, as in ~/.local/sv/wideriver/run. Under river this is the same
+# `exec waybar` as always.
+# (river wins: a nested `niri` test window inside river is not a niri session.)
+if pgrep -xu "$(id -u)" niri >/dev/null 2>&1 && ! pgrep -xu "$(id -u)" river >/dev/null 2>&1; then
+	exec waybar -c "$HOME/.config/waybar/config-niri.jsonc"
+fi
 
 exec waybar

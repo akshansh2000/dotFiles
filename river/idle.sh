@@ -34,6 +34,31 @@ DIM_LEVEL=10   # percent
 
 # The built-in panel: whatever eDP-* output wlopm reports (eDP-1 here).
 internal() { wlopm 2>/dev/null | awk '$1 ~ /^eDP/ { print $1; exit }'; }
+
+# Under niri (2026-12-15) there is no wlopm: niri does not implement
+# wlr-output-power-management. All-outputs off/on go through niri's own
+# actions instead, and the lid's panel-only off/on is skipped - niri turns the
+# internal panel off by itself while the lid is closed. Under river nothing
+# here changes. "niri session" = niri running and river not (a nested test
+# niri inside river does not count); NIRI_SOCKET is looked up because this
+# runs from swayidle, whose environment may predate the session.
+niri_session() {
+	pgrep -xu "$(id -u)" niri >/dev/null 2>&1 && ! pgrep -xu "$(id -u)" river >/dev/null 2>&1
+}
+niri_msg() {
+	NIRI_SOCKET=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/niri.*.sock 2>/dev/null | head -n1) \
+		niri msg "$@"
+}
+outputs() {   # outputs on|off - every output
+	if niri_session; then niri_msg action "power-$1-monitors"
+	else wlopm "--$1" '*'; fi
+}
+panel() {     # panel on|off - the internal panel only
+	niri_session && return 0
+	# `|| true`: as a function call this is subject to set -e, which the
+	# old inline `[ -n "$p" ] && wlopm ...` lines were not.
+	p=$(internal); [ -z "$p" ] || wlopm "--$1" "$p" || true
+}
 lid_closed() { grep -qs closed /proc/acpi/button/lid/*/state; }
 
 case "${1:-}" in
@@ -52,12 +77,12 @@ off)
 	# is not visible as a separate step.
 	[ -f "$KBD_STATE" ] || "$KBD" get > "$KBD_STATE" 2>/dev/null || true
 	"$KBD" set 0 >/dev/null 2>&1 || true
-	wlopm --off '*'
+	outputs off
 	;;
 on)
-	wlopm --on '*'
+	outputs on
 	if lid_closed; then
-		p=$(internal); [ -n "$p" ] && wlopm --off "$p"
+		panel off
 		exit 0   # keyboard stays dark under the lid; lid-on restores it
 	fi
 	if [ -f "$KBD_STATE" ]; then
@@ -68,10 +93,10 @@ on)
 lid-off)
 	[ -f "$KBD_STATE" ] || "$KBD" get > "$KBD_STATE" 2>/dev/null || true
 	"$KBD" set 0 >/dev/null 2>&1 || true
-	p=$(internal); [ -n "$p" ] && wlopm --off "$p"
+	panel off
 	;;
 lid-on)
-	p=$(internal); [ -n "$p" ] && wlopm --on "$p"
+	panel on
 	if [ -f "$KBD_STATE" ]; then
 		"$KBD" set "$(cat "$KBD_STATE")" >/dev/null 2>&1 || true
 		rm -f "$KBD_STATE"

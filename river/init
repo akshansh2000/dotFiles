@@ -63,6 +63,12 @@ riverctl xcursor-theme "$GTK_CURSOR_THEME" "$GTK_CURSOR_SIZE"
 # XCURSOR_*: so D-Bus-activated apps (portal dialogs, flatpaks started over
 # D-Bus) draw the same cursor as everything else (theme/gtk.sh).
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE
+# The bus outlives a login, and so do portals it started (2026-12-15): after
+# a niri session, xdg-desktop-portal still holds XDG_CURRENT_DESKTOP=niri and
+# routes screen sharing to the gnome backend, which only works under niri.
+# Stop any leftovers; D-Bus starts fresh ones with the variables just pushed.
+# Same step as niri/startup.sh.
+pkill -u "$(id -u)" -f '^/usr/libexec/xdg-desktop-portal(-wlr|-gtk|-gnome)?$' || true
 
 # --- User-level service supervision (pipewire/wireplumber via runit) ---
 # No systemd --user on Void/runit, so supervise audio daemons ourselves.

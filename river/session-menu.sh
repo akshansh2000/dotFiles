@@ -55,7 +55,15 @@ while :; do
 	"")          exit 0 ;;
 	"screen off") screen_off; exit 0 ;;
 	"suspend")   loginctl suspend; exit 0 ;;
-	"log out")   confirm "log out" && { riverctl exit; exit 0; } ;;
+	"log out")   confirm "log out" && {
+		# niri session (2026-12-15): niri's own quit; river otherwise, as before.
+		if pgrep -xu "$(id -u)" niri >/dev/null 2>&1 && ! pgrep -xu "$(id -u)" river >/dev/null 2>&1; then
+			niri msg action quit --skip-confirmation
+		else
+			riverctl exit
+		fi
+		exit 0
+	} ;;
 	"restart")   confirm "restart" && { loginctl reboot; exit 0; } ;;
 	"shut down") confirm "shut down" && { loginctl poweroff; exit 0; } ;;
 	esac

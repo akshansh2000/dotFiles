@@ -20,8 +20,17 @@
 # they are set here rather than inherited.
 set -eu
 
+# Which compositor this login is for (2026-12-15): tuigreet runs EVERY session
+# through this wrapper, and niri's session file is `Exec=/usr/bin/niri --session`
+# (installed by the niri package). Desktop name and log file follow the command;
+# anything that is not niri gets exactly what river always got.
+case "${1##*/}" in
+niri) SESSION_NAME=niri ;;
+*)    SESSION_NAME=river ;;
+esac
+
 export XDG_SESSION_TYPE=wayland
-export XDG_CURRENT_DESKTOP=river
+export XDG_CURRENT_DESKTOP=$SESSION_NAME
 
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
 	DBUS_SESSION_BUS_ADDRESS=$("$(dirname "$0")/dbus-address.sh")
@@ -46,21 +55,31 @@ fi
 # NOTHING here may abort the wrapper (set -e is on, and a failed wrapper means
 # no login): every step tolerates failure, and without a log dir river simply
 # starts unlogged.
-RIVER_LOG_DIR="${RIVER_LOG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/river}"
-if mkdir -p "$RIVER_LOG_DIR" 2>/dev/null; then
-	rm -f "$RIVER_LOG_DIR/river.log.5" 2>/dev/null || true
+# niri sessions log the same way into ~/.local/state/niri/niri.log*, so the
+# two never rotate each other's files away.
+if [ "$SESSION_NAME" = niri ]; then
+	LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/niri"
+	LOG="$LOG_DIR/niri.log"
+	VERSION=$(niri --version 2>/dev/null || echo 'niri ?')
+else
+	LOG_DIR="${RIVER_LOG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/river}"
+	LOG="$LOG_DIR/river.log"
+	VERSION=$(river -version 2>/dev/null || echo 'river ?')
+fi
+if mkdir -p "$LOG_DIR" 2>/dev/null; then
+	rm -f "$LOG.5" 2>/dev/null || true
 	for i in 4 3 2 1; do
-		[ -e "$RIVER_LOG_DIR/river.log.$i" ] &&
-			mv -f "$RIVER_LOG_DIR/river.log.$i" "$RIVER_LOG_DIR/river.log.$((i + 1))" 2>/dev/null || true
+		[ -e "$LOG.$i" ] &&
+			mv -f "$LOG.$i" "$LOG.$((i + 1))" 2>/dev/null || true
 	done
-	[ -e "$RIVER_LOG_DIR/river.log" ] &&
-		mv -f "$RIVER_LOG_DIR/river.log" "$RIVER_LOG_DIR/river.log.1" 2>/dev/null || true
+	[ -e "$LOG" ] &&
+		mv -f "$LOG" "$LOG.1" 2>/dev/null || true
 	if { printf '=== session start %s\n' "$(date '+%F %T %z')"
 	     printf '=== cmd: %s\n' "$*"
-	     printf '=== kernel %s, %s\n' "$(uname -r)" "$(river -version 2>/dev/null || echo 'river ?')"
+	     printf '=== kernel %s, %s\n' "$(uname -r)" "$VERSION"
 	     printf '=== AC online: %s\n' "$(cat /sys/class/power_supply/AC0/online 2>/dev/null || echo '?')"
-	   } >"$RIVER_LOG_DIR/river.log" 2>/dev/null; then
-		exec >>"$RIVER_LOG_DIR/river.log" 2>&1
+	   } >"$LOG" 2>/dev/null; then
+		exec >>"$LOG" 2>&1
 	fi
 fi
 

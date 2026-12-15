@@ -2,4 +2,15 @@
 # Applies ~/.config/kanshi/config and reapplies it on every output hotplug.
 # Supervised rather than backgrounded from river/init so that a crash restarts
 # it instead of silently leaving the display unmanaged.
+#
+# Stands down while niri is the session (2026-12-15): niri applies the same
+# two layouts from its own config (output blocks in niri/config.kdl.tmpl), and
+# two programs setting outputs would fight. Live process check, as in
+# ~/.local/sv/wideriver/run.
+# (river wins: a nested `niri` test window inside river is not a niri session.)
+if pgrep -xu "$(id -u)" niri >/dev/null 2>&1 && ! pgrep -xu "$(id -u)" river >/dev/null 2>&1; then
+	sleep 2
+	exit 0
+fi
+
 exec kanshi
