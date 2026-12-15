@@ -1,5 +1,5 @@
 ---
-title: niri session
+title: Niri
 order: 13
 icon: F0570
 paths:
