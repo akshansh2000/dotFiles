@@ -333,13 +333,15 @@ window-rule {
 // dropped the same day; per-app was the pick (2026-12-15). Several `match`
 // lines = any of them. Find a new app's id with `niri msg windows`.
 // Spotify is the flatpak: its id is "spotify" on Wayland or "Spotify" via
-// XWayland, hence the case-insensitive match.
+// XWayland, hence the case-insensitive match; Stremio (flatpak, Qt) gets the
+// same treatment since its id isn't confirmed yet.
 window-rule {
     match app-id=r#"^zen$"#
     match app-id=r#"^firefox$"#
     match app-id=r#"^herdr-app$"#
     match app-id=r#"^mpv$"#
     match app-id=r#"(?i)^(spotify|com\.spotify\.Client)$"#
+    match app-id=r#"(?i)^(stremio|com\.stremio\.Stremio)$"#
     open-maximized true
 }
 
