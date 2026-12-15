@@ -326,6 +326,15 @@ window-rule {
     default-column-width {}
 }
 
+// RICE: every new tiled window opens maximized, i.e. the Mod+F state
+// (maximize-column: full width, gaps and border kept), so Mod+F toggles it back
+// down to the default half width. Not open-maximized-to-edges, which is the
+// borderless Mod+M look. Dialogs with a parent open floating and aren't affected.
+// Leave an app out with `exclude app-id=...` here (2026-12-15).
+window-rule {
+    open-maximized true
+}
+
 // Open the Firefox picture-in-picture player as floating by default.
 window-rule {
     // This app-id regular expression will work for both:
