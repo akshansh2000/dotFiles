@@ -2,7 +2,10 @@
 # Touchpad on/off for the touchpad key (F21 = XF86TouchpadToggle), shared by
 # river (keybindings.conf) and niri (config.kdl.tmpl). 2026-12-16.
 #
-#   touchpad-toggle.sh [toggle|on|off|status]     (default: toggle)
+#   touchpad-toggle.sh [toggle|on|off|status|waybar]     (default: toggle)
+#
+# `waybar` prints waybar's custom/touchpad JSON: nothing while the touchpad is
+# on (the module hides), the red trackpad-lock icon while it's off.
 #
 # Uses the kernel's per-device `inhibited` switch rather than the compositor:
 # 1 = the kernel delivers no events, 0 = normal. That works the same under
@@ -12,9 +15,9 @@
 # ELAN's input nodes ("...Touchpad" and "...Mouse") are switched together.
 # The state resets to on at every boot.
 #
-# Afterwards it nudges Quickshell (services/Touchpad.qml) to re-read the state:
-# writing to sysfs raises no event it could watch, and its OSD shows the
-# change.
+# Afterwards it nudges Quickshell (services/Touchpad.qml) and waybar (signal
+# 10 = custom/touchpad) to re-read the state: writing to sysfs raises no event
+# either could watch.
 
 NAME_PREFIX="ELAN1201:00 04F3:3098 "
 
@@ -46,6 +49,7 @@ set_state() {   # $1 = 1 (off) or 0 (on)
 		fi
 	done
 	qs ipc call touchpad refresh >/dev/null 2>&1 || true
+	pkill -RTMIN+10 -x waybar 2>/dev/null || true
 }
 
 case ${1:-toggle} in
@@ -53,5 +57,12 @@ toggle) if [ "$(state)" = on ]; then set_state 1; else set_state 0; fi ;;
 on)     set_state 0 ;;
 off)    set_state 1 ;;
 status) state ;;
-*)      echo "usage: ${0##*/} [toggle|on|off|status]" >&2; exit 2 ;;
+# The icon is md-trackpad-lock U+F0933, written as its JSON escape (UTF-16
+# surrogate pair) so no raw private-use glyph sits in this file.
+waybar) if [ "$(state)" = off ]; then
+		printf '%s\n' '{"text": "\udb82\udd33", "tooltip": "Touchpad off (touchpad key turns it back on)", "class": "off"}'
+	else
+		printf '%s\n' '{"text": ""}'
+	fi ;;
+*)      echo "usage: ${0##*/} [toggle|on|off|status|waybar]" >&2; exit 2 ;;
 esac

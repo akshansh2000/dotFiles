@@ -148,8 +148,15 @@ window#waybar {
 #custom-battery,
 #tray,
 #custom-wifi,
-#custom-bluetooth {
+#custom-bluetooth,
+#custom-touchpad {
 	padding: 0 10px;
+}
+
+/* Touchpad switched off (touchpad key, river/touchpad-toggle.sh): only shown
+   then, always red - the same red trackpad-lock as the Quickshell OSD. */
+#custom-touchpad {
+	color: #{{RED}};
 }
 
 /* The layout indicator is wideriver's box-drawing symbol. In the bar's sans font
