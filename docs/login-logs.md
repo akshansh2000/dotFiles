@@ -19,6 +19,8 @@ paths:
       note: the system log, group socklog
     - path: ~/.local/state/river/
       note: one river.log per login, 5 kept
+    - path: ~/.local/state/niri/
+      note: the same for niri sessions
     - path: /tmp/runsvdir-user.log
       note: every user service
     - path: /run/user/1000/quickshell/
@@ -37,12 +39,12 @@ checks:
   - enabled: nanoklogd
   - proc: nanoklogd
 ---
-greetd and tuigreet log you in on VT1 and start river through `session-wrapper.sh`. Every log is listed here; system logs need no sudo.
+greetd and tuigreet log you in on VT1 and start river, or niri if picked with F3, through `session-wrapper.sh`. Every log is listed here; system logs need no sudo.
 
 ## At a glance
 - Greeter: greetd + tuigreet, VT1, as _greeter
 - System: `/var/log/socklog/`, one dir per filter
-- Session: `~/.local/state/river/`, one file per login
+- Session: `~/.local/state/river/` or `~/.local/state/niri/`, one file per login
 - User services: `/tmp/runsvdir-user.log`
 - Quickshell: `/run/user/1000/quickshell/`
 
