@@ -66,7 +66,7 @@ swayidle dims at 5 min, blanks at 10 and locks at 30; the lock screen locks befo
 - keep awake takes the same D-Bus inhibit; it pauses the 30-min lock too
 - `sv/swayidle` is down by design while inhibited, so it is no health check
 > [!IMPORTANT]
-> 2026-12-16: waylock 1.3 needs wp_single_pixel_buffer_manager_v1, which niri doesn't offer, so it never locked under niri (not even before sleep). Now a Quickshell lock screen, run as its own instance (not the bar's), restarted by `lock.sh` if it crashes; swaylock takes over after 3 crashes or if it doesn't lock within 5 s. Log: `$XDG_RUNTIME_DIR/lock.log`. The blurred wallpaper is made once per wallpaper change (`sv/swaybg` runs `lock/blur-wallpaper.sh`); without it the lock screen blurs on the fly.
+> 2026-12-16: waylock 1.3 needs wp_single_pixel_buffer_manager_v1, which niri doesn't offer, so it never locked under niri (not even before sleep). Now a Quickshell lock screen, run as its own instance (not the bar's), restarted by `lock.sh` if it crashes; swaylock takes over after 3 crashes or if it doesn't lock within 5 s. Log: `$XDG_RUNTIME_DIR/lock.log`. Locking starts from a capture of each screen (kept in memory) that blurs into the lock screen, and unlocking fades back into that capture before handing over; without a capture it uses the sharp wallpaper. Things that changed while locked (bar clock, video) snap at the hand-off. The blurred wallpaper is made once per wallpaper change (`sv/swaybg` runs `lock/blur-wallpaper.sh`); without it the lock screen blurs on the fly.
 
 ## Lid
 - `logind.conf` changes only HandleLidSwitchExternalPower=ignore; `lid.sh` logs as river-lid

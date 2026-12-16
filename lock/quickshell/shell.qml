@@ -9,9 +9,22 @@
 // top right (waybar's own scripts, so the same glyphs). The clock sits above
 // the wallpaper's black hole and the line below it.
 //   wrong password  the line turns red and shakes (the clock stays put)
-//   right password  the line shrinks to a point, the clock fades, the blur
-//                   clears to the sharp wallpaper (= the desktop's
-//                   background, so the hand-off looks seamless), then unlock
+//   right password  the line shrinks to a point, the clock fades, and the
+//                   desktop capture taken when locking (below) fades back in
+//                   and un-blurs, so the real windows replace an identical
+//                   picture; without a capture the blur clears to the sharp
+//                   wallpaper instead. Anything that changed while locked
+//                   (bar clock, a playing video) snaps to its current state
+//                   at the hand-off - the capture can't be retaken while
+//                   locked, since the compositor then shows the lock screen.
+//   locking         the reverse: each screen is captured just BEFORE the lock
+//                   (a ScreencopyView in a 1x1 transparent layer window - it
+//                   needs a window to capture into - then moved onto the lock
+//                   surface), so the lock starts as an exact copy of the
+//                   desktop that blurs away into the lock screen while the
+//                   clock fades in. Kept in memory only, dropped on exit. If
+//                   a capture doesn't arrive within 400 ms it locks anyway
+//                   and starts from the sharp wallpaper instead.
 //
 // Typing is kept in one shared buffer (not a TextInput per screen), so every
 // output's surface shows the same line whichever one has keyboard focus.
@@ -56,11 +69,56 @@ ShellRoot {
 	property bool wrong: false
 	property bool busy: false        // PAM is checking
 	property bool unlocking: false
-	property real reveal: 0          // 0 = blurred, 1 = sharp
+	property bool unlocked: false
+	property real reveal: 1          // 0 = blurred, 1 = sharp (start: sharp, see intro)
 	property real shakeX: 0
 	property real lineScale: 1
 	property real lineOpacity: 1
-	property real clockOpacity: 1
+	property real clockOpacity: 0    // fades in with the intro
+
+	// ---- the intro: capture each screen, then lock ----
+	property var shots: ({})         // screen name -> ScreencopyView
+	property int captured: 0
+	property bool captureGaveUp: false
+	property bool introDone: false
+	property real shotBlur: 0
+	property real shotOpacity: 1
+	readonly property bool allCaptured: captured >= Quickshell.screens.length
+	readonly property bool readyToLock: allCaptured || captureGaveUp
+	onReadyToLockChanged: {
+		// With every screen captured, the captures cover everything, so the
+		// background under them can already be the blur.
+		if (readyToLock && allCaptured) reveal = 0;
+		console.info("lock: " + (allCaptured ? "captured all screens" : "capture timed out (" + captured + "/" + Quickshell.screens.length + ")") + ", locking");
+	}
+	Timer { interval: 400; running: true; onTriggered: root.captureGaveUp = true }
+	Variants {
+		// LOCK_TEST_NO_CAPTURE=1 skips the capture (tests the fallback intro).
+		model: root.env("LOCK_TEST_NO_CAPTURE", "") ? [] : Quickshell.screens
+		PanelWindow {
+			id: host
+			required property var modelData
+			screen: modelData
+			visible: !root.introDone
+			color: "transparent"
+			implicitWidth: 1; implicitHeight: 1
+			anchors { top: true; left: true }
+			exclusionMode: ExclusionMode.Ignore
+			WlrLayershell.layer: WlrLayer.Overlay
+			WlrLayershell.namespace: "lock-capture"
+			ScreencopyView {
+				id: view
+				width: 1; height: 1
+				captureSource: host.modelData
+				live: false
+				onHasContentChanged: {
+					if (!hasContent || root.readyToLock) return;
+					const o = root.shots; o[host.modelData.name] = view; root.shots = o;
+					root.captured++;
+				}
+			}
+		}
+	}
 
 	function submit() {
 		if (busy || unlocking || buffer === "") return;
@@ -84,6 +142,7 @@ ShellRoot {
 			root.busy = false;
 			if (result === PamResult.Success) {
 				root.unlocking = true;
+				introAnim.stop(); root.introDone = true; root.clockOpacity = 1;
 				unlockAnim.restart();
 			} else {
 				console.info("lock: wrong password (" + PamResult.toString(result) + ")");
@@ -99,11 +158,12 @@ ShellRoot {
 
 	WlSessionLock {
 		id: lock
-		locked: true
+		locked: root.readyToLock && !root.unlocked
 		onSecureChanged: {
 			if (secure) {
 				const f = root.env("LOCK_READY", "");
 				if (f) readyProc.running = true;
+				introAnim.start();
 			}
 		}
 
@@ -146,11 +206,28 @@ ShellRoot {
 				}
 				Rectangle { anchors.fill: parent; color: "#000000"; opacity: 0.18 * (1 - root.reveal) }
 
+				// ---- this screen's capture of the desktop (intro only) ----
+				Item {
+					id: shotBox
+					anchors.fill: parent
+					visible: shot !== null && root.shotOpacity > 0
+					opacity: root.shotOpacity
+					layer.enabled: visible
+					layer.effect: MultiEffect { blurEnabled: true; blur: root.shotBlur; blurMax: 64; autoPaddingEnabled: false }
+					property var shot: surface.screen ? (root.shots[surface.screen.name] ?? null) : null
+					onShotChanged: {
+						if (!shot) return;
+						shot.parent = shotBox;
+						shot.width = Qt.binding(() => shotBox.width);
+						shot.height = Qt.binding(() => shotBox.height);
+					}
+				}
+
 				// ---- top right: wifi + battery icons ----
 				Row {
 					anchors { top: parent.top; right: parent.right; topMargin: 22; rightMargin: 28 }
 					spacing: 18
-					opacity: 1 - root.reveal
+					opacity: root.clockOpacity * (1 - root.reveal)
 					Text { text: status.wifi; color: root.textC; font.family: "Symbols Nerd Font"; font.pixelSize: 17 }
 					Text { text: status.battery; color: root.textC; font.family: "Symbols Nerd Font"; font.pixelSize: 17 }
 				}
@@ -252,6 +329,19 @@ ShellRoot {
 		ScriptAction { script: { root.buffer = ""; root.wrong = false; } }
 	}
 
+	// ---- locking: the desktop capture blurs + fades away (or, without one,
+	// the sharp wallpaper blurs), the clock fades in ----
+	SequentialAnimation {
+		id: introAnim
+		ParallelAnimation {
+			NumberAnimation { target: root; property: "shotBlur"; to: 1; duration: 450; easing.type: Easing.InOutCubic }
+			NumberAnimation { target: root; property: "shotOpacity"; to: 0; duration: 450; easing.type: Easing.InCubic }
+			NumberAnimation { target: root; property: "reveal"; to: 0; duration: 450; easing.type: Easing.InOutCubic }
+			NumberAnimation { target: root; property: "clockOpacity"; to: 1; duration: 450; easing.type: Easing.InOutCubic }
+		}
+		ScriptAction { script: root.introDone = true }
+	}
+
 	// ---- right password: line to a point, clock fades, blur clears, unlock ----
 	SequentialAnimation {
 		id: unlockAnim
@@ -261,9 +351,15 @@ ShellRoot {
 				NumberAnimation { target: root; property: "lineOpacity"; to: 0; duration: 80 }
 			}
 			NumberAnimation { target: root; property: "clockOpacity"; to: 0; duration: 420 }
+			// Back to the desktop as it was when locking: the capture un-blurs
+			// and fades in over the lock screen, so the real windows replace an
+			// identical picture. A screen without a capture (plugged in while
+			// locked, or capture timed out) gets the sharp wallpaper instead.
 			NumberAnimation { target: root; property: "reveal"; to: 1; duration: 420; easing.type: Easing.InOutCubic }
+			NumberAnimation { target: root; property: "shotOpacity"; to: 1; duration: 420; easing.type: Easing.OutCubic }
+			NumberAnimation { target: root; property: "shotBlur"; to: 0; duration: 420; easing.type: Easing.InOutCubic }
 		}
-		ScriptAction { script: { root.buffer = ""; lock.locked = false; } }
+		ScriptAction { script: { root.buffer = ""; root.unlocked = true; } }
 		PauseAnimation { duration: 50 }
 		ScriptAction { script: Qt.quit() }
 	}
