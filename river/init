@@ -314,7 +314,7 @@ riverctl map locked None XF86AudioPrev spawn 'playerctl previous'
 # memory comes from. Note Super+Q on its own closes the focused window - a
 # slip of the Control finger closes something rather than locking.
 # Every L combination was already taken by rivertile/move/resize.
-riverctl map normal Super+Control Q spawn '~/.config/waylock/lock.sh'
+riverctl map normal Super+Control Q spawn '~/.config/lock/lock.sh'
 
 # --- Lid switch ---
 # river handles the lid itself (lid.sh): on AC elogind is told to ignore it, so

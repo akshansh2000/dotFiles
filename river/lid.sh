@@ -23,7 +23,7 @@
 # state is shared with the idle ladder.
 
 IDLE="$HOME/.config/river/idle.sh"
-LOCK="$HOME/.config/waylock/lock.sh"
+LOCK="$HOME/.config/lock/lock.sh"
 
 ac=$(cat /sys/class/power_supply/AC0/online 2>/dev/null || echo 0)
 # Enabled outputs other than the built-in eDP panel.
@@ -40,10 +40,10 @@ close)
 		"$IDLE" lid-off
 	elif [ "$ac" = 1 ]; then
 		log "lid close: on AC, no external output -> lock + internal panel off"
-		# lock.sh uses waylock -fork-on-lock: it returns once the session is
+		# lock.sh uses swaylock --daemonize: it returns once the session is
 		# actually locked. Skip if a locker is already up (lid closed at the
-		# lock screen), or a second waylock would just fail.
-		pgrep -xu "$(id -u)" waylock >/dev/null 2>&1 || "$LOCK"
+		# lock screen), or a second swaylock would just fail.
+		pgrep -xu "$(id -u)" swaylock >/dev/null 2>&1 || "$LOCK"
 		"$IDLE" lid-off
 	else
 		log "lid close: on battery -> nothing here (elogind suspends)"

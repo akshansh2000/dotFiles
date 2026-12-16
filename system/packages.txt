@@ -112,6 +112,7 @@ socklog-void
 strace
 swaybg
 swayidle
+swaylock
 system-config-printer
 tailscale
 tectonic
@@ -128,7 +129,6 @@ uv
 vim
 vlc
 wayland-devel
-waylock
 wayvnc
 wdisplays
 webp-pixbuf-loader

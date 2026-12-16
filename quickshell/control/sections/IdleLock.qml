@@ -20,7 +20,7 @@ Flickable {
 	readonly property string home: Quickshell.env("HOME")
 	readonly property string scripts: Topics.root + "/quickshell/control/scripts/"
 	readonly property string openPath: Topics.root + "/quickshell/control/open-path.sh"
-	readonly property string lockScript: home + "/.config/waylock/lock.sh"
+	readonly property string lockScript: home + "/.config/lock/lock.sh"
 
 	property var info: null
 	property string error: ""
@@ -79,7 +79,7 @@ Flickable {
 	}
 
 	function lockNow() {
-		act("locking…", [lockScript], "~/.config/waylock/lock.sh");
+		act("locking…", [lockScript], "~/.config/lock/lock.sh");
 	}
 
 	function screenOff() {
@@ -273,10 +273,6 @@ Flickable {
 					label: "Sleep mode"
 					value: il.sl && il.sl.current ? il.sl.current : "—"
 					valueColor: il.sl && il.sl.current === "s2idle" ? Theme.peach : Theme.text
-				}
-				Stat {
-					label: "Locked"
-					value: il.info && il.info.locked ? "yes" : "no"
 				}
 			}
 		}
@@ -519,7 +515,7 @@ Flickable {
 					}
 				}
 				Command {
-					text: "~/.config/waylock/lock.sh   ·   " + il.tilde(il.scripts) + "idle-lock-screen-off.sh"
+					text: "~/.config/lock/lock.sh   ·   " + il.tilde(il.scripts) + "idle-lock-screen-off.sh"
 				}
 				Text {
 					visible: il.lastCommand !== ""

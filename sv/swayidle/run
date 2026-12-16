@@ -26,4 +26,4 @@
 exec swayidle -w \
 	timeout 300  "$HOME/.config/river/idle.sh dim"  resume "$HOME/.config/river/idle.sh undim" \
 	timeout 600  "$HOME/.config/river/idle.sh off"  resume "$HOME/.config/river/idle.sh on" \
-	timeout 1800 "$HOME/.config/waylock/lock.sh"
+	timeout 1800 "$HOME/.config/lock/lock.sh"

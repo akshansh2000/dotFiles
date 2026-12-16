@@ -10,7 +10,7 @@ A keyboard-first Wayland desktop on **Void Linux** (runit, no systemd), themed
 | bar / launcher | Waybar with custom scripts (wifi, bluetooth, volume, battery), Rofi for every menu |
 | terminal / shell | foot (alacritty as fallback), fish + tide |
 | login | greetd + tuigreet, with `river/session-wrapper.sh` as the session |
-| idle / lock | swayidle + waylock + wlopm, and lid handling in `river/lid.sh` |
+| idle / lock | swayidle + swaylock + wlopm, and lid handling in `river/lid.sh` |
 | services | runit user services in `sv/`, run by `runsvdir ~/.local/sv` |
 | browser | Zen (`zen-rice/`), Firefox (`firefox/`), Tridactyl, local startpage |
 | hardware | ASUS hybrid laptop on the AMD iGPU; NVIDIA blacklisted, keyboard backlight over hidraw |

@@ -13,7 +13,7 @@ paths:
   scripts:
     - path: river/idle.sh
       note: dim/undim, off/on, lid-off/lid-on, kbd-restore
-    - path: waylock/lock.sh
+    - path: lock/lock.sh
       note: the one definition of "lock"
     - river/screensaver-inhibit.py
     - path: river/lid.sh
@@ -42,15 +42,15 @@ paths:
 checks:
   - sv: swayidle-sleep
   - sv: screensaver-inhibit
-  - pkg: waylock
+  - pkg: swaylock
   - pkg: swayidle
   - pkg: wlopm
 ---
-swayidle dims at 5 min, blanks at 10 and locks at 30; waylock locks before every sleep. river handles the lid on AC, elogind on battery.
+swayidle dims at 5 min, blanks at 10 and locks at 30; swaylock locks before every sleep. river handles the lid on AC, elogind on battery.
 
 ## At a glance
 - Ladder: dim 5 · off 10 · lock 30 min, no suspend
-- Lock: waylock, Super+Control+Q
+- Lock: swaylock (wallpaper background), Super+Control+Q, river and niri
 - Lid on AC: `lid.sh` locks + panel off
 - Sleep: s2idle only (no deep)
 
@@ -60,7 +60,7 @@ swayidle dims at 5 min, blanks at 10 and locks at 30; waylock locks before every
 - keep awake takes the same D-Bus inhibit; it pauses the 30-min lock too
 - `sv/swayidle` is down by design while inhibited, so it is no health check
 > [!IMPORTANT]
-> waylock shows no clock or wallpaper: the one thing worth switching for is battery, and no locker has it.
+> swaylock replaced waylock on 2026-12-16: waylock 1.3 needs wp_single_pixel_buffer_manager_v1, which niri doesn't offer, so it never locked under niri (not even before sleep). The ring shows only while typing.
 
 ## Lid
 - `logind.conf` changes only HandleLidSwitchExternalPower=ignore; `lid.sh` logs as river-lid
@@ -73,4 +73,4 @@ swayidle dims at 5 min, blanks at 10 and locks at 30; waylock locks before every
 > [!WARNING]
 > s2idle on battery drains it to 0 → clock resets to 2023 → TLS fails until chrony syncs. Planned fix: hibernate after a while (swap is big enough; needs resume=).
 > [!NOTE]
-> If waylock crashes the session stays locked: Ctrl+Alt+F2, log in, `pkill waylock`.
+> If swaylock crashes the session stays locked: Ctrl+Alt+F2, log in, `pkill swaylock`, then log the session out.

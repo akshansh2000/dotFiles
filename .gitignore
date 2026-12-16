@@ -67,7 +67,7 @@
 /rofi/icons.rasi
 !/mako/
 /mako/config
-!/waylock/
+!/lock/
 !/kanshi/
 !/quickshell/
 /quickshell/Theme.qml

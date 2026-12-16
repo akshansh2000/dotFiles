@@ -14,5 +14,5 @@
 # This service has no `timeout` clauses at all, so it never reacts to idleness -
 # only to the sleep/resume signals elogind sends.
 exec swayidle -w \
-	before-sleep "$HOME/.config/waylock/lock.sh" \
+	before-sleep "$HOME/.config/lock/lock.sh" \
 	after-resume "$HOME/.config/river/idle.sh kbd-restore"

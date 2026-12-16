@@ -26,7 +26,7 @@ rename or remove them):
             "key":     "Q",           # keysym / button / "lid close"; a raw
                                       #   loop over $(seq 1 9) gives "1-9"
             "combo":   "Super+Control+Q", # mods+key, "None+" dropped
-            "action":  "spawn ~/.config/waylock/lock.sh",   # unquoted, as written
+            "action":  "spawn ~/.config/lock/lock.sh",   # unquoted, as written
             "comment": "Super+Control+Q mirrors macOS's ...",  # the comment
                                       #   lines (#> and #) right above this row's
                                       #   run of rows, joined; "" if none

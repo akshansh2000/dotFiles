@@ -41,7 +41,7 @@ LABELS = {
     ("idle.sh", "off"): "panel + keyboard backlight off",
     ("idle.sh", "on"): "panel + keyboard back on",
     ("idle.sh", "kbd-restore"): "re-apply the keyboard backlight",
-    ("lock.sh", ""): "lock (waylock)",
+    ("lock.sh", ""): "lock (swaylock)",
 }
 
 # login1 properties shown, with the logind.conf key each comes from.
@@ -199,21 +199,6 @@ def pid_alive(pidfile, comm=None, needle=None):
     if needle is not None and needle not in read(f"/proc/{pid}/cmdline").replace("\0", " "):
         return 0
     return pid if os.path.exists(f"/proc/{pid}") else 0
-
-
-def process_running(name):
-    uid = os.getuid()
-    try:
-        pids = [p for p in os.listdir("/proc") if p.isdigit()]
-    except OSError:
-        return False
-    for p in pids:
-        try:
-            if read(f"/proc/{p}/comm").strip() == name and os.stat(f"/proc/{p}").st_uid == uid:
-                return True
-        except OSError:
-            continue
-    return False
 
 
 # ---- logind ------------------------------------------------------------------
@@ -422,7 +407,6 @@ def main():
         },
         "keepAwake": pid_alive(os.path.join(a.run_dir, "control-keep-awake.pid"), needle="idle-lock-keep-awake.py"),
         "screenOff": pid_alive(os.path.join(a.run_dir, "screen-off.pid"), comm="swayidle"),
-        "locked": process_running("waylock"),
         "logind": lg,
         "sleep": sleep_state(a.sys_power, a.proc),
         "power": {"ac": ac == "1" if ac else None, "external": external_outputs()},

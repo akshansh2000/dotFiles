@@ -20,12 +20,12 @@ LADDER = r'''#!/bin/sh
 exec swayidle -w \
 	timeout 300  "$HOME/.config/river/idle.sh dim"  resume "$HOME/.config/river/idle.sh undim" \
 	timeout 600  "$HOME/.config/river/idle.sh off"  resume "$HOME/.config/river/idle.sh on" \
-	timeout 1800 "$HOME/.config/waylock/lock.sh"
+	timeout 1800 "$HOME/.config/lock/lock.sh"
 '''
 SLEEP = r'''#!/bin/sh
 # This service has no `timeout` clauses at all, so it never reacts to idleness
 exec swayidle -w \
-	before-sleep "$HOME/.config/waylock/lock.sh" \
+	before-sleep "$HOME/.config/lock/lock.sh" \
 	after-resume "$HOME/.config/river/idle.sh kbd-restore"
 '''
 
@@ -44,20 +44,20 @@ class Ladder(unittest.TestCase):
         d = il.parse_ladder(LADDER)
         self.assertEqual(d["error"], "")
         self.assertEqual([s["after"] for s in d["steps"]], [300, 600, 1800])
-        self.assertEqual([s["label"] for s in d["steps"]], ["dim the panel", "panel + keyboard backlight off", "lock (waylock)"])
+        self.assertEqual([s["label"] for s in d["steps"]], ["dim the panel", "panel + keyboard backlight off", "lock (swaylock)"])
         self.assertEqual(d["steps"][0]["resume"], "$HOME/.config/river/idle.sh undim")
         self.assertEqual(d["steps"][2]["resume"], "")
         self.assertEqual(d["flags"], ["-w"])
 
     def test_changed_timeout_and_order(self):
         d = il.parse_ladder('exec swayidle timeout 900 "lock.sh" timeout 120 "x/idle.sh dim"\n')
-        self.assertEqual([(s["after"], s["label"]) for s in d["steps"]], [(120, "dim the panel"), (900, "lock (waylock)")])
+        self.assertEqual([(s["after"], s["label"]) for s in d["steps"]], [(120, "dim the panel"), (900, "lock (swaylock)")])
 
     def test_sleep_hooks(self):
         d = il.parse_ladder(SLEEP)
         self.assertEqual(d["steps"], [])
         self.assertEqual([(h["event"], h["label"]) for h in d["hooks"]],
-                         [("before-sleep", "lock (waylock)"), ("after-resume", "re-apply the keyboard backlight")])
+                         [("before-sleep", "lock (swaylock)"), ("after-resume", "re-apply the keyboard backlight")])
 
     def test_errors(self):
         self.assertEqual(il.parse_ladder("#!/bin/sh\nexit 0\n")["error"], "no `swayidle` line found")
