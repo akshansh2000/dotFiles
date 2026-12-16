@@ -44,20 +44,20 @@ class Ladder(unittest.TestCase):
         d = il.parse_ladder(LADDER)
         self.assertEqual(d["error"], "")
         self.assertEqual([s["after"] for s in d["steps"]], [300, 600, 1800])
-        self.assertEqual([s["label"] for s in d["steps"]], ["dim the panel", "panel + keyboard backlight off", "lock (swaylock)"])
+        self.assertEqual([s["label"] for s in d["steps"]], ["dim the panel", "panel + keyboard backlight off", "lock screen"])
         self.assertEqual(d["steps"][0]["resume"], "$HOME/.config/river/idle.sh undim")
         self.assertEqual(d["steps"][2]["resume"], "")
         self.assertEqual(d["flags"], ["-w"])
 
     def test_changed_timeout_and_order(self):
         d = il.parse_ladder('exec swayidle timeout 900 "lock.sh" timeout 120 "x/idle.sh dim"\n')
-        self.assertEqual([(s["after"], s["label"]) for s in d["steps"]], [(120, "dim the panel"), (900, "lock (swaylock)")])
+        self.assertEqual([(s["after"], s["label"]) for s in d["steps"]], [(120, "dim the panel"), (900, "lock screen")])
 
     def test_sleep_hooks(self):
         d = il.parse_ladder(SLEEP)
         self.assertEqual(d["steps"], [])
         self.assertEqual([(h["event"], h["label"]) for h in d["hooks"]],
-                         [("before-sleep", "lock (swaylock)"), ("after-resume", "re-apply the keyboard backlight")])
+                         [("before-sleep", "lock screen"), ("after-resume", "re-apply the keyboard backlight")])
 
     def test_errors(self):
         self.assertEqual(il.parse_ladder("#!/bin/sh\nexit 0\n")["error"], "no `swayidle` line found")

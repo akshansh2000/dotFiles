@@ -40,10 +40,9 @@ close)
 		"$IDLE" lid-off
 	elif [ "$ac" = 1 ]; then
 		log "lid close: on AC, no external output -> lock + internal panel off"
-		# lock.sh uses swaylock --daemonize: it returns once the session is
-		# actually locked. Skip if a locker is already up (lid closed at the
-		# lock screen), or a second swaylock would just fail.
-		pgrep -xu "$(id -u)" swaylock >/dev/null 2>&1 || "$LOCK"
+		# lock.sh returns once the session is actually locked, and returns at
+		# once if it already is (lid closed at the lock screen).
+		"$LOCK"
 		"$IDLE" lid-off
 	else
 		log "lid close: on battery -> nothing here (elogind suspends)"

@@ -14,7 +14,11 @@ paths:
     - path: river/idle.sh
       note: dim/undim, off/on, lid-off/lid-on, kbd-restore
     - path: lock/lock.sh
-      note: the one definition of "lock"
+      note: the one definition of "lock"; supervises the locker, swaylock fallback
+    - path: lock/quickshell/shell.qml
+      note: the lock screen (its own Quickshell instance)
+    - path: lock/blur-wallpaper.sh
+      note: current_blur.jpg for the lock screen, run by sv/swaybg
     - river/screensaver-inhibit.py
     - path: river/lid.sh
       note: lid close/open, bound with map-switch
@@ -42,15 +46,17 @@ paths:
 checks:
   - sv: swayidle-sleep
   - sv: screensaver-inhibit
+  - pkg: quickshell
   - pkg: swaylock
+  - pkg: ImageMagick
   - pkg: swayidle
   - pkg: wlopm
 ---
-swayidle dims at 5 min, blanks at 10 and locks at 30; swaylock locks before every sleep. river handles the lid on AC, elogind on battery.
+swayidle dims at 5 min, blanks at 10 and locks at 30; the lock screen locks before every sleep. river handles the lid on AC, elogind on battery.
 
 ## At a glance
 - Ladder: dim 5 · off 10 · lock 30 min, no suspend
-- Lock: swaylock (wallpaper background), Super+Control+Q, river and niri
+- Lock: Quickshell lock screen (blurred wallpaper, clock), Super+Control+Q, river and niri
 - Lid on AC: `lid.sh` locks + panel off
 - Sleep: s2idle only (no deep)
 
@@ -60,7 +66,7 @@ swayidle dims at 5 min, blanks at 10 and locks at 30; swaylock locks before ever
 - keep awake takes the same D-Bus inhibit; it pauses the 30-min lock too
 - `sv/swayidle` is down by design while inhibited, so it is no health check
 > [!IMPORTANT]
-> swaylock replaced waylock on 2026-12-16: waylock 1.3 needs wp_single_pixel_buffer_manager_v1, which niri doesn't offer, so it never locked under niri (not even before sleep). The ring shows only while typing.
+> 2026-12-16: waylock 1.3 needs wp_single_pixel_buffer_manager_v1, which niri doesn't offer, so it never locked under niri (not even before sleep). Now a Quickshell lock screen, run as its own instance (not the bar's), restarted by `lock.sh` if it crashes; swaylock takes over after 3 crashes or if it doesn't lock within 5 s. Log: `$XDG_RUNTIME_DIR/lock.log`. The blurred wallpaper is made once per wallpaper change (`sv/swaybg` runs `lock/blur-wallpaper.sh`); without it the lock screen blurs on the fly.
 
 ## Lid
 - `logind.conf` changes only HandleLidSwitchExternalPower=ignore; `lid.sh` logs as river-lid
@@ -73,4 +79,4 @@ swayidle dims at 5 min, blanks at 10 and locks at 30; swaylock locks before ever
 > [!WARNING]
 > s2idle on battery drains it to 0 → clock resets to 2023 → TLS fails until chrony syncs. Planned fix: hibernate after a while (swap is big enough; needs resume=).
 > [!NOTE]
-> If swaylock crashes the session stays locked: Ctrl+Alt+F2, log in, `pkill swaylock`, then log the session out.
+> A dead locker leaves the session locked (niri: red screen) - `lock.sh` normally restarts it. If not: Ctrl+Alt+F2, log in, `pkill -f 'qs -p .*lock/quickshell'; pkill swaylock`, then log the session out.

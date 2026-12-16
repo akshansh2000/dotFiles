@@ -10,4 +10,7 @@
 . "$HOME/.config/theme/colors.sh"
 img=$HOME/.local/state/wallpaper/current
 [ -e "$img" ] || img=$HOME/Pictures/wallpaper.png
+# The lock screen's blurred copy of this same image (2026-12-16): made in the
+# background so the wallpaper never waits; skipped when it's already current.
+setsid -f "$HOME/.config/lock/blur-wallpaper.sh" </dev/null >/dev/null 2>&1
 exec swaybg -m fill -c "#$THEME_BASE" -i "$img"

@@ -426,7 +426,7 @@ binds {
     Mod+Shift+Y hotkey-overlay-title="Unhide last hidden window" { spawn-sh "~/.config/niri/stash.sh unhide"; }
     XF86Launch1 hotkey-overlay-title=null { spawn-sh "qs ipc call control toggle"; }
     Mod+P hotkey-overlay-title="Run an Application: rofi" { spawn "rofi" "-show" "drun"; }
-    Mod+Ctrl+Q hotkey-overlay-title="Lock the Screen: swaylock" { spawn-sh "~/.config/lock/lock.sh"; }
+    Mod+Ctrl+Q hotkey-overlay-title="Lock the Screen" { spawn-sh "~/.config/lock/lock.sh"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
     // Note: the entire command goes as a single argument. It's passed verbatim to `sh -c`.

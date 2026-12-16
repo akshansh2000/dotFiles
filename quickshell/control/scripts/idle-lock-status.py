@@ -41,7 +41,7 @@ LABELS = {
     ("idle.sh", "off"): "panel + keyboard backlight off",
     ("idle.sh", "on"): "panel + keyboard back on",
     ("idle.sh", "kbd-restore"): "re-apply the keyboard backlight",
-    ("lock.sh", ""): "lock (swaylock)",
+    ("lock.sh", ""): "lock screen",
 }
 
 # login1 properties shown, with the logind.conf key each comes from.
